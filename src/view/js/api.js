@@ -35,6 +35,7 @@ async function pedir(url, opciones = {}) {
 const json = (cuerpo) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
 
 export const api = {
+  equipo: () => pedir('/static/datos/equipo.json'),
   salud: () => pedir('/api/salud'),
   validar: (forzar = false) => pedir(`/api/validacion?forzar=${forzar}`, { method: 'POST' }),
   validacion: (forzar = false) => pedir(`/api/validacion?forzar=${forzar}`),

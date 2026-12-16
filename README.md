@@ -1,6 +1,6 @@
 # PMS · Predicción de Movimiento del Sargazo
 
-**v0.5.1 · demo: <https://pms-sargazo.vercel.app> · validación: <https://pms-sargazo.vercel.app/validacion>**
+**v0.5.2 · servidor: <http://74.208.218.146:3000> · demo en Vercel, que sigue en la v0.5.1: <https://pms-sargazo.vercel.app> · validación: <https://pms-sargazo.vercel.app/validacion>**
 
 PMS estima hacia dónde podría derivar un conglomerado de sargazo frente a la Península de
 Yucatán durante los próximos 5 días (120 h) y **a qué tramos de costa llegaría primero**. Lo
@@ -26,7 +26,8 @@ ola de 1 m y densidad); al pie, la línea de tiempo con fechas en UTC y en hora 
 
 ## Contenido
 
-1. [Qué cambió en la v0.5.0](#qué-cambió-en-la-v050)
+1. [Qué cambió en la v0.5.2](#qué-cambió-en-la-v052)
+   · [v0.5.1](#qué-cambió-en-la-v051) · [v0.5.0](#qué-cambió-en-la-v050)
 2. [¿El modelo se mueve como el sargazo real?](#el-modelo-se-mueve-como-el-sargazo-real)
 3. [El único archivo de entrada](#el-único-archivo-de-entrada)
 4. [El modelo browniano](#el-modelo-browniano)
@@ -42,9 +43,35 @@ ola de 1 m y densidad); al pie, la línea de tiempo con fechas en UTC y en hora 
 14. [Límites honestos](#límites-honestos)
 15. [Siguiente paso](#siguiente-paso)
 16. [Preguntas para el profesor y SEMAR](#preguntas-para-el-profesor-y-semar)
-17. [Créditos y atribuciones](#créditos-y-atribuciones)
+17. [Equipo](#equipo)
+18. [Créditos y atribuciones](#créditos-y-atribuciones)
 
 ---
+
+## Qué cambió en la v0.5.2
+
+**Sección «Equipo».** Un botón **Equipo** en el encabezado (entre «Acerca del modelo» y
+«Recorrido guiado») abre un panel con el equipo, la institución y los seis integrantes. Se cierra
+con la × o con Esc, y el foco vuelve al botón. El **recorrido guiado** tiene un paso final (el 15)
+que señala ese botón. Los nombres viven solo en
+[`src/view/datos/equipo.json`](src/view/datos/equipo.json): la interfaz los lee de ahí y el
+README repite la lista (una prueba comprueba que coincidan, en orden y con la misma ortografía).
+Ni el modelo ni los resultados cambian.
+
+- **Celular.** La cabecera ocupaba una sola fila y en una pantalla de 390 px los botones de la
+  derecha (incluido «Equipo») quedaban fuera de la pantalla. Hasta 700 px de ancho la cabecera
+  pasa a tres filas (marca y estado, botones que se desplazan, pasos), los paneles ocupan el
+  ancho, y la línea de tiempo oculta los saltos de ±N h, las fechas, la rapidez del
+  conglomerado y los selectores de salto y velocidad para que quepan el botón de reproducir, la
+  hora y el control deslizante. La interfaz sigue pensada para escritorio: **no se hizo una
+  revisión completa para celular** más allá de estos puntos.
+- **Vercel ya no despliega solo.** `vercel.json` tenía `git.deploymentEnabled.main: true`, así
+  que fusionar a `main` creaba un despliegue de producción. Como la cuenta llegó al límite del
+  plan, se puso en `false`. La demo de Vercel se queda en la v0.5.1 hasta que se vuelva a
+  poner en `true` (y se haga espacio, ver [Almacenamiento en Vercel](#almacenamiento-en-vercel)).
+- Pruebas: `tests/test_equipo.py` (datos, ortografía, README, versión) y cuatro pruebas e2e
+  nuevas (panel con ratón y con teclado, los seis nombres, vista de celular y el paso final del
+  recorrido).
 
 ## Qué cambió en la v0.5.1
 
@@ -640,9 +667,10 @@ python scripts/generar_dirmarea.py --fecha 2026-10-01       # dirmarea.txt con o
 
 ## Despliegue
 
-- **Vercel** (<https://pms-sargazo.vercel.app>), **v0.5.1**. El proyecto `pms-sargazo`
-  despliega **solo `main`**, en cada push; las demás ramas no crean despliegues de vista
-  previa. La función (`api/index.py`) incluye `src/` (con la máscara de costa y las
+- **Vercel** (<https://pms-sargazo.vercel.app>), **v0.5.1**. Desde la v0.5.2 el proyecto
+  `pms-sargazo` **no despliega solo** (`git.deploymentEnabled.main: false`, por el límite del
+  plan); antes desplegaba `main` en cada push, y las demás ramas nunca crearon despliegues de
+  vista previa. Para volver a desplegar, poner `main` en `true` o usar `vercel deploy --prod`. La función (`api/index.py`) incluye `src/` (con la máscara de costa y las
   localidades), `data/semar/dirmarea.txt` y `docs/validacion/`. En Vercel el historial vive
   en `/tmp` (efímero) y la interfaz usa los endpoints síncronos. Qué sube cada despliegue y
   cómo limpiar los viejos: [más abajo](#almacenamiento-en-vercel). **La demo es
@@ -684,8 +712,9 @@ registrados, así que tarda en bajar. Lo que se hizo el 11/11/2026 para que PMS 
   después. `tests/test_despliegue.py` lo comprueba y falla si el proyecto pasa de 12 MB.
 - **La función no se pudo reducir.** De sus 80 MB sin comprimir, 52 son `numpy` y 10 son del
   proyecto (5.1 de `dirmarea.txt` y 4.7 de las figuras y tablas de `/validacion`).
-- **Solo `main` despliega** (`git.deploymentEnabled` en `vercel.json`): una rama o un pull
-  request ya no crea un despliegue de vista previa. Las pruebas de la rama corren en el CI.
+- **Solo `main` desplegaba** (`git.deploymentEnabled` en `vercel.json`): una rama o un pull
+  request no crea un despliegue de vista previa. Las pruebas de la rama corren en el CI. Desde la
+  v0.5.2 tampoco `main` despliega por su cuenta (ver arriba).
 - **Retención.** Vercel permite fijarla en todos los planes, pero solo desde el panel:
   *Project → Settings → Build and Deployment → Deployment Retention Policy*. El proyecto tiene
   el valor por defecto de Hobby (30 días en todos los estados). Pase lo que pase, Vercel
@@ -894,11 +923,25 @@ de la función, así que no fue necesario optimizar la lectura del archivo.
 7. ¿Los tramos de costa de la tabla de arribos corresponden a los que usa SEMAR en sus
    boletines? Sus límites están en `src/model/costa.py`.
 
-## Créditos y atribuciones
+## Equipo
 
-**Equipo 2**: Marco Aurelio Tamez Robles, Claudia Vanessa Hermosillo Díaz,
-René Emiliano Cano Fuentes, Alan Yael García Velázquez, José Luis Socorro Martínez y
-José Ángel Vargas Carranza.
+**Equipo 2 — Predicción de Movimiento del Sargazo (PMS)**
+
+Tecnológico de Monterrey, Campus Toluca — Ingeniería en Tecnologías Computacionales
+
+Integrantes:
+
+1. Marco Aurelio Tamez Robles
+2. Claudia Vanessa Hermosillo Diaz
+3. René Emiliano Cano Fuentes
+4. Alan Yael García Velázquez
+5. José Luis Socorro Martínez
+6. José Angel Vargas Carranza
+
+La interfaz muestra esta misma lista en el botón **Equipo**; la fuente es
+[`src/view/datos/equipo.json`](src/view/datos/equipo.json) y una prueba comprueba que ambas coincidan.
+
+## Créditos y atribuciones
 
 - Datos de oleaje: **Secretaría de Marina (SEMAR)**, archivo de muestra; difusión pendiente de autorización.
 - Validación: AFAI de la **University of South Florida** (C. Hu) vía **NOAA AOML** Atlantic OceanWatch
