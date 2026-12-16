@@ -1,4 +1,4 @@
-// Orquestador de la interfaz de PMS v0.5.1 («carta náutica»): pasos 1→2→3, mapa base y capas,
+// Orquestador de la interfaz de PMS v0.5.2 («carta náutica»): pasos 1→2→3, mapa base y capas,
 // línea de tiempo con fechas reales, escalas, hover, tabla de arribos, exportación, historial,
 // estado del sistema y recorrido guiado.
 /* global L */
@@ -11,6 +11,7 @@ import {
 import { OleajeAnimado } from './oleaje.js';
 import { conAlfa } from './paleta.js';
 import { cajaError, detalleValidacion, renderHistorial, renderResultado } from './paneles.js';
+import { renderEquipo } from './equipo.js';
 import { armarInforme, componerImagen, descargarLienzo, nombreArchivo } from './exportar.js';
 import { Recorrido, recorridoVisto } from './recorrido.js';
 import {
@@ -705,7 +706,7 @@ function marcarHistorial() {
 }
 
 function mostrarPanel(id, boton, abierto) {
-  for (const [otro, b] of [['historial', 'btn-historial'], ['capas', 'btn-capas'], ['acerca', 'btn-acerca']]) {
+  for (const [otro, b] of [['historial', 'btn-historial'], ['capas', 'btn-capas'], ['acerca', 'btn-acerca'], ['equipo', 'btn-equipo']]) {
     const ver = otro === id ? abierto : false;
     $(otro).hidden = !ver;
     $(b).setAttribute('aria-expanded', String(ver));
@@ -714,6 +715,24 @@ function mostrarPanel(id, boton, abierto) {
 const mostrarHistorial = (abierto) => mostrarPanel('historial', 'btn-historial', abierto);
 const mostrarCapas = (abierto) => mostrarPanel('capas', 'btn-capas', abierto);
 const mostrarAcerca = (abierto) => mostrarPanel('acerca', 'btn-acerca', abierto);
+
+// «Equipo»: los nombres vienen de datos/equipo.json. Al abrir, el foco pasa al botón de cerrar;
+// al cerrar con Esc o con la ×, vuelve al botón «Equipo».
+let datosEquipo = null;
+async function cargarEquipo() {
+  if (datosEquipo) return;
+  try { datosEquipo = await api.equipo(); } catch { datosEquipo = null; }
+  renderEquipo($('equipo-cuerpo'), datosEquipo);
+}
+function mostrarEquipo(abierto, { devolverFoco = false } = {}) {
+  mostrarPanel('equipo', 'btn-equipo', abierto);
+  if (abierto) {
+    if (!datosEquipo) cargarEquipo();
+    $('equipo-cerrar').focus({ preventScroll: true });
+  } else if (devolverFoco) {
+    $('btn-equipo').focus({ preventScroll: true });
+  }
+}
 
 async function abrirDesdeHistorial(id) {
   if (est.estado === 'calculando' || est.estado === 'validando' || !est.campos) return;
@@ -867,6 +886,15 @@ const recorrido = new Recorrido($('recorrido'), [
       'Recuerde que los porcentajes son probabilidades, no certezas: úselo para explorar escenarios, no como una predicción de arribo exacta.',
     ],
   },
+  {
+    titulo: 'El equipo',
+    texto: ['PMS lo desarrolla un equipo de estudiantes del Tecnológico de Monterrey, Campus Toluca. Abra «Equipo» para ver quiénes lo integran.'],
+    alEntrar: () => {
+      mostrarEquipo(false);
+      $('btn-equipo').scrollIntoView({ block: 'nearest', inline: 'nearest' });   // en pantallas angostas la barra se desplaza
+    },
+    objetivo: () => $('btn-equipo'),
+  },
 ]);
 window.pmsRecorrido = recorrido;
 $('btn-recorrido').addEventListener('click', () => recorrido.iniciar());
@@ -902,6 +930,8 @@ $('btn-simular').addEventListener('click', simular);
 $('btn-historial').addEventListener('click', () => mostrarHistorial($('historial').hidden));
 $('btn-capas').addEventListener('click', () => mostrarCapas($('capas').hidden));
 $('btn-acerca').addEventListener('click', () => mostrarAcerca($('acerca').hidden));
+$('btn-equipo').addEventListener('click', () => mostrarEquipo($('equipo').hidden));
+$('equipo-cerrar').addEventListener('click', () => mostrarEquipo(false, { devolverFoco: true }));
 document.querySelectorAll('input[name="base"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) ponerBase(r.value); }));
 for (const [id, clave] of [['ver-oleaje', 'oleaje'], ['ver-animar', 'animar'], ['ver-estelas', 'estelas'], ['ver-densidad', 'densidad'], ['ver-localidades', 'localidades']]) {
   $(id).checked = est.ver[clave];
@@ -931,9 +961,16 @@ mapa.on('moveend zoomend resize', actualizarEscala);
 document.addEventListener('keydown', (e) => {
   if (window.pmsRecorridoActivo) return;
   // Escape cierra los paneles aunque el foco esté en una de sus casillas.
-  if (e.code === 'Escape') { mostrarHistorial(false); mostrarCapas(false); mostrarAcerca(false); $('estado-detalle').hidden = true; return; }
+  if (e.code === 'Escape') {
+    const eraEquipo = !$('equipo').hidden;
+    mostrarHistorial(false); mostrarCapas(false); mostrarAcerca(false); mostrarEquipo(false, { devolverFoco: eraEquipo });
+    $('estado-detalle').hidden = true;
+    return;
+  }
   const activo = document.activeElement;
   if (activo && ['INPUT', 'SELECT', 'TEXTAREA'].includes(activo.tagName) && activo.type !== 'range') return;
+  // Con el foco en un botón o en un resumen, la barra espaciadora lo activa (no reproduce ni pausa).
+  if (e.code === 'Space' && activo && ['BUTTON', 'SUMMARY', 'A'].includes(activo.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); if (est.reproduciendo) pausar(); else reproducir_(); }
   else if (e.code === 'ArrowLeft') { e.preventDefault(); saltar(e.shiftKey ? -est.salto : -1); }
   else if (e.code === 'ArrowRight') { e.preventDefault(); saltar(e.shiftKey ? est.salto : 1); }
@@ -960,3 +997,4 @@ fijarPunto(est.punto.lat, est.punto.lon);
 irPaso(1);
 configurarLineaTiempo();
 iniciar().then(cargarHistorial);
+cargarEquipo();

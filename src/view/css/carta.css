@@ -210,6 +210,20 @@ input[type="range"] { width: 100%; accent-color: var(--tinta); }
 .acerca .acerca-validacion { margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--linea-suave); font-size: 11px; }
 .acerca .acerca-validacion a { color: var(--tinta-3); text-underline-offset: 2px; }
 
+/* «Equipo»: integrantes del proyecto (los nombres vienen de datos/equipo.json). */
+.equipo { width: 350px; max-height: min(560px, calc(100vh - 190px)); }
+.equipo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.equipo-cab h2 { margin: 0; }
+.equipo-cerrar { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; background: none; border: 1px solid var(--linea); border-radius: 4px; font-size: 18px; line-height: 1; cursor: pointer; }
+.equipo-cerrar:hover { background: var(--papel); }
+.equipo :focus-visible, #btn-equipo:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.equipo-proyecto { margin: 8px 0 2px; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.equipo-institucion { margin: 0 0 10px; color: var(--tinta-2); font-size: 12px; line-height: 1.45; }
+.equipo h3 { margin: 10px 0 2px; font: 600 10.5px/1.2 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-3); }
+.equipo-lista { list-style: none; margin: 4px 0 0; padding: 0; counter-reset: integrante; }
+.equipo-lista li { display: flex; gap: 10px; align-items: baseline; padding: 6px 2px; border-bottom: 1px dotted var(--linea-suave); font-size: 13px; counter-increment: integrante; }
+.equipo-lista li::before { content: counter(integrante); flex: none; width: 14px; font: 500 11px/1 var(--mono); color: var(--tinta-3); }
+
 /* ---------------- Línea de tiempo ---------------- */
 .linea-tiempo { position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 800; height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 8px; }
 .play { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--tinta); color: var(--papel-claro); display: grid; place-items: center; flex: none; cursor: pointer; }
@@ -278,6 +292,28 @@ input[type="range"] { width: 100%; accent-color: var(--tinta); }
   .pasos button { padding: 6px 8px; font-size: 12px; }
   .pasos .separador { width: 10px; }
   .lt-sel span, .lt-hora { font-size: 12px; }
+}
+/* Celular: la cabecera pasa a tres filas (marca, acciones desplazables, pasos) y los paneles ocupan el ancho. */
+@media (max-width: 700px) {
+  :root { --alto-cabecera: 164px; }
+  .cabecera { top: 10px; left: 10px; right: 10px; flex-wrap: wrap; gap: 6px; }
+  .marca { flex: 1 1 100%; padding: 5px 10px 5px 8px; }
+  .marca h1 { white-space: normal; max-width: none; font-size: 12.5px; }
+  .estado { max-width: calc(100vw - 100px); }
+  .acciones { order: 2; flex: 1 1 100%; overflow-x: auto; gap: 6px; scrollbar-width: thin; }
+  .acciones > * { flex: none; }
+  .pasos { order: 3; flex: 1 1 100%; margin: 0; padding: 3px; justify-content: space-between; gap: 2px; }
+  .pasos .separador { display: none; }
+  .pasos button { flex: 1 1 0; justify-content: center; padding: 6px 4px; font-size: 11.5px; gap: 5px; min-width: 0; }
+  .boton-linea, .boton-tinta { padding: 8px 12px; }
+  .hoja, .flotante, .estado-detalle { top: var(--alto-cabecera); left: 10px; right: 10px; width: auto; }
+  .hoja { max-height: calc(100vh - var(--alto-cabecera) - 84px); }
+  .flotante { max-height: calc(100vh - var(--alto-cabecera) - 84px); }
+  .equipo-cerrar { width: 40px; height: 40px; }
+  .leaflet-top.leaflet-right { top: var(--alto-cabecera); }
+  .linea-tiempo { left: 10px; right: 10px; bottom: 10px; gap: 8px; }
+  .lt-saltos, .lt-fechas, .lt-rapidez, .lt-sel { display: none; }
+  .leyenda { right: 10px; bottom: 80px; width: min(318px, calc(100vw - 20px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rec-bloqueo, .rec-foco, .rec-tarjeta, .barra i, .rec-barra i { transition: none; }

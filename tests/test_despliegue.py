@@ -69,10 +69,11 @@ def test_el_despliegue_no_vuelve_a_crecer(subidos):
         "revisa .vercelignore o corre scripts/tamano_despliegue.py")
 
 
-def test_solo_main_despliega_y_no_se_publican_copias_estaticas():
+def test_no_hay_despliegues_automaticos_y_no_se_publican_copias_estaticas():
     config = json.loads((RAIZ / "vercel.json").read_text(encoding="utf-8"))
     ramas = config["git"]["deploymentEnabled"]
-    assert ramas["main"] is True
+    # Desde la v0.5.2 ni `main` despliega solo (límite del plan Hobby); para volver a hacerlo, ponerlo en True.
+    assert ramas["main"] is False
     assert ramas["*"] is False and ramas["**"] is False   # sin despliegues de vista previa por rama
     # Con public/ presente, Vercel solo publica esa carpeta como estáticos; la app la sirve la función.
     assert (RAIZ / "public").is_dir()

@@ -128,7 +128,7 @@ def test_trabajo_inexistente_404(cliente):
 
 def test_interfaz_y_salud(cliente):
     salud = cliente.get("/api/salud").json()
-    assert salud["estado"] == "ok" and salud["version_app"] == "0.5.1" and salud["version_modelo"] == "pms-browniano-0.4.0"
+    assert salud["estado"] == "ok" and salud["version_app"] == "0.5.2" and salud["version_modelo"] == "pms-browniano-0.4.0"
     assert salud["datos_disponibles"] is True and salud["trabajos_en_segundo_plano"] is True
     html = cliente.get("/")
     assert html.status_code == 200 and "Predicción de Movimiento del Sargazo" in html.text and "Recorrido guiado" in html.text

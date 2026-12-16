@@ -45,6 +45,7 @@
     <button type="button" class="boton-linea" id="btn-capas" aria-expanded="false" aria-controls="capas">Mapa y capas</button>
     <button type="button" class="boton-linea" id="btn-historial" aria-expanded="false" aria-controls="historial">Historial <span class="mono" id="hist-n"></span></button>
     <button type="button" class="boton-linea" id="btn-acerca" aria-expanded="false" aria-controls="acerca">Acerca del modelo</button>
+    <button type="button" class="boton-linea" id="btn-equipo" aria-expanded="false" aria-controls="equipo" aria-haspopup="dialog">Equipo</button>
     <button type="button" class="boton-tinta" id="btn-recorrido">Recorrido guiado</button>
   </div>
 </header>
@@ -133,6 +134,14 @@
   <p class="fuentes" id="fuentes"></p>
   <p class="acerca-validacion"><a href="/validacion" id="enlace-validacion">Validación contra satélite →</a></p>
 </aside>
+
+<section class="flotante equipo" id="equipo" role="dialog" aria-labelledby="equipo-titulo" hidden>
+  <div class="equipo-cab">
+    <h2 id="equipo-titulo">Equipo</h2>
+    <button type="button" class="equipo-cerrar" id="equipo-cerrar" aria-label="Cerrar el panel Equipo">×</button>
+  </div>
+  <div id="equipo-cuerpo"><p class="vacio">Cargando…</p></div>
+</section>
 
 <section class="leyenda" id="leyenda" aria-label="Escalas y leyenda">
   <div class="escalas" id="escalas">

@@ -1,4 +1,4 @@
-"""Prueba de interfaz de punta a punta con Playwright (Edge o Chromium), versión 0.5.1.
+"""Prueba de interfaz de punta a punta con Playwright (Edge o Chromium), versión 0.5.2.
 
 Levanta la app real sobre un dirmarea.txt de fixture (dominio completo, formato real de
 SEMAR, valores sintéticos) y recorre, en el orden de las observaciones de SEMAR:
@@ -38,6 +38,7 @@ from scripts.generar_fixtures import crear_fixture  # noqa: E402
 from src.api.app import crear_app  # noqa: E402
 from src.config import ARCHIVO_OLEAJE  # noqa: E402
 from tests.conftest import editar_lineas  # noqa: E402
+from tests.test_equipo import INSTITUCION, NOMBRES_ESPERADOS, PROGRAMA, PROYECTO  # noqa: E402
 
 pytestmark = pytest.mark.e2e
 
@@ -48,7 +49,7 @@ PATRON_GM = re.compile(r"\d{2}° \d{2}\.\d{2}′ N · \d{3}° \d{2}\.\d{2}′ O"
 PATRON_FECHA = re.compile(r"(lun|mar|mié|jue|vie|sáb|dom) \d{2} \w{3} · \d{2}:00")
 RECORRIDO = '[data-prueba="recorrido"]'
 CLAVE_VISTO = "pms.recorrido.visto.v4"
-PASOS_RECORRIDO = 14
+PASOS_RECORRIDO = 15
 VISTA = {"width": 1366, "height": 768}
 
 
@@ -123,7 +124,8 @@ def pagina(contexto, app_url):
 
 
 def abrir(navegador, url, visto=True, **opciones):
-    ctx = navegador.new_context(viewport=VISTA, **opciones)
+    opciones.setdefault("viewport", VISTA)
+    ctx = navegador.new_context(**opciones)
     pg = ctx.new_page()
     pg.errores = []
     pg.on("pageerror", lambda e: pg.errores.append(str(e)))
@@ -1089,6 +1091,141 @@ def test_con_bloques_distintos_el_oleaje_cambia_con_la_hora_y_coincide_con_el_mo
         servidor.should_exit = True
 
 
+# --- v0.5.2: sección «Equipo» -------------------------------------------------------------------
+
+def _caja(pg, selector):
+    return pg.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect();
+        return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }""", selector)
+
+
+def _foco(pg) -> str:
+    return pg.evaluate("document.activeElement && document.activeElement.id")
+
+
+def test_equipo_se_abre_y_se_cierra_con_el_raton(navegador, app_url):
+    ctx, pg = abrir(navegador, app_url)
+    try:
+        esperar_lista(pg)
+        assert pg.is_hidden("#equipo") and pg.get_attribute("#btn-equipo", "aria-expanded") == "false"
+        assert pg.get_attribute("#btn-equipo", "aria-controls") == "equipo"
+        pg.click("#btn-equipo")
+        assert pg.is_visible("#equipo") and pg.get_attribute("#btn-equipo", "aria-expanded") == "true"
+        assert pg.get_attribute("#equipo", "role") == "dialog"
+        assert pg.get_attribute("#equipo", "aria-labelledby") == "equipo-titulo" and pg.inner_text("#equipo-titulo") == "Equipo"
+        assert pg.get_attribute("#equipo-cerrar", "aria-label") == "Cerrar el panel Equipo"
+        assert _foco(pg) == "equipo-cerrar", "al abrir, el foco pasa al panel"
+        pg.click("#equipo-cerrar")
+        assert pg.is_hidden("#equipo") and pg.get_attribute("#btn-equipo", "aria-expanded") == "false"
+        assert _foco(pg) == "btn-equipo", "al cerrar, el foco vuelve al botón"
+        pg.click("#btn-equipo")                                       # el mismo botón abre y cierra
+        pg.click("#btn-equipo")
+        assert pg.is_hidden("#equipo")
+        # Un solo panel a la vez: abrir otro cierra «Equipo».
+        pg.click("#btn-equipo")
+        pg.click("#btn-historial")
+        assert pg.is_hidden("#equipo") and pg.is_visible("#historial")
+        pg.click("#btn-equipo")
+        assert pg.is_hidden("#historial") and pg.is_visible("#equipo")
+        assert pg.errores == []
+    finally:
+        ctx.close()
+
+
+def test_equipo_se_maneja_con_el_teclado(navegador, app_url):
+    ctx, pg = abrir(navegador, app_url)
+    try:
+        esperar_lista(pg)
+        pg.focus("#btn-equipo")
+        pg.keyboard.press("Enter")
+        assert pg.is_visible("#equipo") and _foco(pg) == "equipo-cerrar"
+        pg.keyboard.press("Escape")
+        assert pg.is_hidden("#equipo") and _foco(pg) == "btn-equipo"
+        pg.keyboard.press("Space")                                    # también abre con la barra espaciadora
+        assert pg.is_visible("#equipo") and _foco(pg) == "equipo-cerrar"
+        pg.keyboard.press("Enter")                                    # «×» enfocada: cierra y devuelve el foco
+        assert pg.is_hidden("#equipo") and _foco(pg) == "btn-equipo"
+        pg.keyboard.press("Enter")
+        pg.click("#mapa", position={"x": 600, "y": 400})              # sin foco dentro del panel, Esc también cierra
+        pg.keyboard.press("Escape")
+        assert pg.is_hidden("#equipo")
+        # Esc con el panel de otro botón no mueve el foco al de «Equipo».
+        pg.click("#btn-acerca")
+        pg.keyboard.press("Escape")
+        assert pg.is_hidden("#acerca") and _foco(pg) != "equipo-cerrar"
+        assert pg.errores == []
+    finally:
+        ctx.close()
+
+
+def test_equipo_muestra_los_seis_nombres_en_orden_y_desde_un_solo_archivo(navegador, app_url):
+    ctx, pg = abrir(navegador, app_url)
+    try:
+        esperar_lista(pg)
+        pg.click("#btn-equipo")
+        nombres = [t.strip() for t in pg.locator('[data-prueba="equipo-integrantes"] li').all_inner_texts()]
+        assert nombres == NOMBRES_ESPERADOS, "los seis nombres, en orden y con su ortografía"
+        assert pg.inner_text('[data-prueba="equipo-proyecto"]') == f"Equipo 2 — {PROYECTO}"
+        assert pg.inner_text('[data-prueba="equipo-institucion"]') == f"{INSTITUCION} — {PROGRAMA}"
+        assert pg.inner_text("#equipo h3") == "INTEGRANTES" or pg.inner_text("#equipo h3").lower() == "integrantes"
+        assert pg.get_attribute('[data-prueba="equipo-integrantes"]', "aria-labelledby") == "equipo-subtitulo"
+        # Lo que se ve sale del archivo de datos que sirve la app, no del HTML.
+        archivo = pg.evaluate("fetch('/static/datos/equipo.json').then((r) => r.json())")
+        assert archivo["integrantes"] == nombres
+        assert not any(n in pg.content().split('id="equipo"')[0] for n in NOMBRES_ESPERADOS)
+        caja = _caja(pg, "#equipo")
+        assert 0 <= caja["x"] and caja["r"] <= VISTA["width"] and caja["b"] <= VISTA["height"]
+        assert pg.errores == []
+    finally:
+        ctx.close()
+
+
+def test_equipo_en_celular_cabe_sin_tapar_la_cabecera_ni_la_linea_de_tiempo(navegador, app_url):
+    ctx, pg = abrir(navegador, app_url, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    try:
+        esperar_lista(pg)
+        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "la página no se desborda en horizontal"
+        pg.locator("#btn-equipo").scroll_into_view_if_needed()
+        caja_btn = _caja(pg, "#btn-equipo")
+        assert 0 <= caja_btn["x"] and caja_btn["r"] <= 390, "el botón «Equipo» se alcanza en la pantalla del celular"
+        pg.tap("#btn-equipo")
+        assert pg.is_visible("#equipo")
+        panel, pasos, tiempo = _caja(pg, "#equipo"), _caja(pg, "#pasos"), _caja(pg, "#linea-tiempo")
+        assert panel["x"] >= 0 and panel["r"] <= 390, "el panel cabe a lo ancho"
+        assert panel["y"] >= pasos["b"] - 1, "no tapa la cabecera"
+        assert panel["b"] <= tiempo["y"] + 1, "no tapa la línea de tiempo"
+        assert panel["h"] < 844 * 0.6, "deja a la vista buena parte del mapa"
+        assert pg.locator('[data-prueba="equipo-integrantes"] li').all_inner_texts() == NOMBRES_ESPERADOS
+        for li in pg.locator('[data-prueba="equipo-integrantes"] li').element_handles():
+            assert li.bounding_box()["x"] + li.bounding_box()["width"] <= 390 + 0.5
+        assert _caja(pg, "#equipo-cerrar")["w"] >= 40, "la × es un objetivo táctil de al menos 40 px"
+        pg.tap("#equipo-cerrar")
+        assert pg.is_hidden("#equipo")
+        assert pg.errores == []
+    finally:
+        ctx.close()
+
+
+def test_el_recorrido_en_celular_llega_al_paso_equipo_y_se_puede_terminar(navegador, app_url):
+    ctx, pg = abrir(navegador, app_url, visto=False, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    try:
+        esperar_lista(pg)
+        pg.wait_for_selector(RECORRIDO)
+        pg.evaluate(f"window.pmsRecorrido.ir({PASOS_RECORRIDO - 1})")
+        pg.wait_for_function(f"document.querySelector('{RECORRIDO}')?.dataset.paso === '{PASOS_RECORRIDO}'")
+        pg.wait_for_timeout(500)
+        tarjeta, foco, boton = _caja(pg, RECORRIDO), _caja(pg, ".rec-foco"), _caja(pg, "#btn-equipo")
+        assert tarjeta["x"] >= 0 and tarjeta["r"] <= 390 and tarjeta["y"] >= 0 and tarjeta["b"] <= 844, "la tarjeta cabe en pantalla"
+        assert foco["x"] <= boton["x"] and foco["r"] >= boton["r"] and foco["w"] > 20, "el foco rodea al botón «Equipo»"
+        assert "Equipo" in pg.inner_text(RECORRIDO)
+        pg.tap("#rec-siguiente")                                      # «Terminar»
+        assert pg.locator(RECORRIDO).count() == 0
+        pg.tap("#btn-equipo")
+        assert pg.is_visible("#equipo") and pg.locator('[data-prueba="equipo-integrantes"] li').count() == 6
+        assert pg.errores == []
+    finally:
+        ctx.close()
+
+
 # --- Recorrido guiado completo, en un navegador «nuevo» -----------------------------------------
 
 def test_recorrido_guiado_completo(navegador, app_url):
@@ -1114,9 +1251,9 @@ def test_recorrido_guiado_completo(navegador, app_url):
     pg.click("#btn-simular")
     pg.wait_for_function("!document.getElementById('rec-siguiente').disabled", timeout=60_000)
     assert "Simulación lista" in pg.text_content("#rec-espera")
-    esperados = ["Cómo leer el mapa", "Escalas y leyenda", "línea de tiempo", "tabla de arribos", "Exportar", "historial", "Listo"]
+    esperados = ["Cómo leer el mapa", "Escalas y leyenda", "línea de tiempo", "tabla de arribos", "Exportar", "historial", "Listo", "El equipo"]
     textos = {"Cómo leer el mapa": "estela", "Escalas y leyenda": "millas náuticas", "línea de tiempo": "Quintana Roo",
-              "tabla de arribos": "Toque una fila", "Exportar": "PDF"}
+              "tabla de arribos": "Toque una fila", "Exportar": "PDF", "El equipo": "«Equipo»"}
     for esperado in esperados:
         siguiente(pg)
         assert esperado.lower() in pg.text_content(f"{RECORRIDO} h2").lower()
@@ -1125,6 +1262,9 @@ def test_recorrido_guiado_completo(navegador, app_url):
         foco = pg.evaluate("(() => { const f = document.querySelector('.rec-foco'); return f && f.style.display !== 'none' ? f.getBoundingClientRect().width : 0; })()")
         assert (foco > 20) == (esperado != "Listo"), f"el paso «{esperado}» ilumina su elemento"
     assert pg.text_content('[data-prueba="rec-contador"]') == f"Paso {PASOS_RECORRIDO} de {PASOS_RECORRIDO}"
+    assert pg.evaluate("document.querySelector('.rec-foco').getBoundingClientRect().width") > 20
+    assert pg.evaluate("window.pmsRecorrido.pasos.at(-1).objetivo().id") == "btn-equipo", "el último paso señala «Equipo»"
+    assert pg.inner_text("#rec-siguiente") == "Terminar"
     pg.click("#rec-atras")
     assert paso_recorrido(pg) == PASOS_RECORRIDO - 1
     siguiente(pg)
@@ -1177,7 +1317,7 @@ def _recorrer_interfaz(pg) -> list[str]:
     poner_hora(pg, 30)
     pg.click("#detalle-resultado summary")
     textos.append(_texto_visible(pg))
-    for boton in ("#btn-capas", "#btn-historial", "#btn-acerca"):
+    for boton in ("#btn-capas", "#btn-historial", "#btn-acerca", "#btn-equipo"):
         pg.click(boton)
         textos.append(_texto_visible(pg))
         pg.keyboard.press("Escape")
