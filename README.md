@@ -676,8 +676,9 @@ python scripts/generar_dirmarea.py --fecha 2026-10-01       # dirmarea.txt con o
   cómo limpiar los viejos: [más abajo](#almacenamiento-en-vercel). **La demo es
   pública**: cualquiera con la URL ve el oleaje. Si SEMAR no lo autoriza, hay que activar
   Deployment Protection o retirar el archivo.
-- **Servidores propios**, los dos en la **v0.5.1** desde el 14/11/2026: el de entrega
-  (<http://66.179.210.78:8000>) y uno alternativo (<http://74.208.218.146:8443>). El de entrega
+- **Servidores propios**: el de entrega (<http://66.179.210.78:8000>), en la **v0.5.1** desde el
+  14/11/2026, y el alternativo (<http://74.208.218.146:3000>), en la **v0.5.2** desde el 16/12/2026
+  (el servidor se reinstaló el 04/12/2026; el 8443 ahora es de otro equipo y el proveedor filtra el 8010). El de entrega
   se cae cuando el servidor completo se queda sin memoria (809 MB sin swap, compartidos con
   otros servicios); el alternativo tiene más margen. Comparación medida, memoria de PMS y causa
   de la falla del 13/11: [`docs/despliegue_vps.md`](docs/despliegue_vps.md), que también tiene la

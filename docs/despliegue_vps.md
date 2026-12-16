@@ -3,6 +3,17 @@
 Guía para instalar PMS en un servidor Linux propio (por ejemplo, el de SEMAR). No contiene
 credenciales: donde haga falta un usuario se escribe `<usuario>`.
 
+> **Actualización del 16/12/2026.** El servidor alternativo (74.208.218.146) se **reinstaló** (Ubuntu 26.04.1,
+> 2 CPU, 1.8 GB de RAM, sin swap, 74 GB de disco, sin Docker). PMS se instaló de cero el 04/12 con
+> `git archive` de la v0.5.1 (no es un clon de git; sin `.git`) en `/opt/pms`, usuario `pms` (uid 980),
+> servicio `pms` con `Restart=always`, y **desde el 16/12 corre la v0.5.2 en
+> <http://74.208.218.146:3000>**. El puerto cambió: el 8443 y el 8000 son de otros equipos (como el 8080) y el
+> proveedor filtra el 8010; pasan el 80, el 443, el 3000 y el 8081. No hay `ufw` activo. Para actualizar ahí:
+> bajar el tag con `git archive`, respaldar (`tar` de `/opt/pms` sin `.venv`), borrar `src/` y demás carpetas
+> de código, copiar el tag encima (se conservan `.venv` y `data/simulations/`), `chown -R pms:pms /opt/pms` y
+> `systemctl restart pms`. Respaldo de la v0.5.1 en `/root/respaldo_pms_20261216`. Pico de memoria medido
+> tras desplegar: 154 MB. Lo que sigue describe el estado del 14/11/2026 (servidor anterior).
+>
 > **Estado al 14/11/2026:** PMS **v0.5.1** en dos servidores, el de entrega
 > (<http://66.179.210.78:8000>) y uno alternativo (<http://74.208.218.146:8443>). Ver
 > [Servidores con PMS](#servidores-con-pms-14112026).
