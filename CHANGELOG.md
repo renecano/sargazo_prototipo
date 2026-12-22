@@ -1,8 +1,8 @@
 # Cambios
 
 Las versiones anteriores a la 0.5.2 están descritas en el [README](README.md): ver
-[Qué cambió en la v0.5.1](README.md#qué-cambió-en-la-v051) y
-[Qué cambió en la v0.5.0](README.md#qué-cambió-en-la-v050).
+[Qué cambió en la v0.5.1](README.md#what-changed-in-v051) y
+[Qué cambió en la v0.5.0](README.md#what-changed-in-v050).
 
 ## 0.5.2 — 2026-12-16
 

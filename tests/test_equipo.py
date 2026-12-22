@@ -67,8 +67,8 @@ def test_el_codigo_de_la_interfaz_no_repite_los_nombres(datos):
 
 def test_el_readme_tiene_la_seccion_equipo_igual_al_archivo(datos):
     readme = (RAIZ / "README.md").read_text(encoding="utf-8")
-    m = re.search(r"^## Equipo\n(.*?)(?=^## |\Z)", readme, re.S | re.M)
-    assert m, "falta la sección «## Equipo» en el README"
+    m = re.search(r"^## Team\n(.*?)(?=^## |\Z)", readme, re.S | re.M)
+    assert m, "falta la sección «## Team» en el README"
     seccion = m.group(1)
     assert f"Equipo {datos['equipo']} — {datos['proyecto']}" in seccion
     assert datos["institucion"] in seccion and datos["programa"] in seccion

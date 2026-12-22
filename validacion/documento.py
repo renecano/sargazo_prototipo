@@ -271,6 +271,48 @@ def _conclusion(v, principal) -> str:
     return txt + "."
 
 
+# El README está en inglés; el reporte y la página /validacion siguen en español.
+NOMBRES_EN = {
+    "E0": "E0 Persistence", "E1": "E1 Brownian only", "E2": "E2 PMS as is", "E3": "E3 PMS calibrated",
+    "E4": "E4 Total SMOC current + Brownian", "E5-1": "E5 Current without Stokes + 1 % wind + wave",
+    "E5-2": "E5 Current without Stokes + 2 % wind + wave", "E5-3": "E5 Current without Stokes + 3 % wind + wave",
+}
+
+
+def _conclusion_en(v, principal) -> str:
+    """La misma conclusión que `_conclusion`, en inglés para el README."""
+    e2 = v["E2"]
+    exp, _ = _mejor_experimental(principal)
+    if all(x.startswith("sin datos") for x in e2.values()):
+        return "There are not yet enough evaluation cases to say whether the model beats persistence."
+    if all(x == "mejor" for x in e2.values()):
+        txt = "The PMS model (waves only) moves the sargassum better than assuming it does not move"
+    elif any(x == "peor" for x in e2.values()):
+        txt = ("With 2022–2026 satellite data, the PMS model (waves only) does not yet predict the movement of the "
+               "sargassum better than assuming it does not move")
+    else:
+        txt = ("With 2022–2026 satellite data, the PMS model (waves only) cannot be distinguished from assuming that "
+               "the sargassum does not move")
+    if exp:
+        ve = v[exp]
+        if all(x.startswith("sin datos") for x in ve.values()):
+            txt += f"; for {NOMBRES_EN[exp]} there are not enough cases yet"
+        elif all(x == "mejor" for x in ve.values()):
+            txt += f"; adding currents ({NOMBRES_EN[exp]}) does beat persistence at all three horizons"
+        elif any(x == "mejor" for x in ve.values()):
+            txt += f"; adding currents ({NOMBRES_EN[exp]}) beats it only at some horizons"
+        else:
+            txt += f"; not even adding currents ({NOMBRES_EN[exp]}) beats persistence"
+    return txt + "."
+
+
+def _tabla_en(principal) -> str:
+    tabla = rp.markdown_tabla(principal).replace("| Experimento |", "| Experiment |", 1)
+    for exp, nombre in NOMBRES_EN.items():
+        tabla = tabla.replace(f"| {rp.NOMBRES[exp]} |", f"| {nombre} |")
+    return tabla
+
+
 def _tabla_md(filas, columnas):
     out = ["| " + " | ".join(c[0] for c in columnas) + " |", "|" + "---|" * len(columnas)]
     for f in filas:
@@ -737,16 +779,16 @@ def _actualizar_readme(principal, v, n_cal, n_eval, d: Insumos):
     texto = ruta.read_text(encoding="utf-8")
     bloque = "\n".join([
         MARCA_INICIO,
-        f"**{_conclusion(v, principal)}**",
+        f"**{_conclusion_en(v, principal)}**",
         "",
-        f"FSS a {cfg.ESCALA_CALIBRACION_KM} km (1 = perfecto) en {n_eval} casos de evaluación 2025–2026 "
-        + (f"(γ y K_h de E3 calibrados con {n_cal} casos anteriores), media e IC 95 %:" if d.gamma is not None else
-           "(E3 pendiente: faltan casos de calibración), media e IC 95 %:"),
+        f"FSS at {cfg.ESCALA_CALIBRACION_KM} km (1 = perfect) in {n_eval} evaluation cases from 2025–2026 "
+        + (f"(E3's γ and K_h calibrated with {n_cal} earlier cases), mean and 95 % CI:" if d.gamma is not None else
+           "(E3 pending: calibration cases are missing), mean and 95 % CI:"),
         "",
-        rp.markdown_tabla(principal),
+        _tabla_en(principal),
         "",
-        "Reporte completo con método, casos y limitaciones: [docs/validacion.md](docs/validacion.md) · "
-        "página en la app: `/validacion`.",
+        "Full report with method, cases and limitations (in Spanish): [docs/validacion.md](docs/validacion.md) · "
+        "page in the app: `/validacion`.",
         MARCA_FIN,
     ])
     if MARCA_INICIO in texto and MARCA_FIN in texto:
@@ -754,5 +796,5 @@ def _actualizar_readme(principal, v, n_cal, n_eval, d: Insumos):
         b = texto.index(MARCA_FIN) + len(MARCA_FIN)
         texto = texto[:a] + bloque + texto[b:]
     else:
-        texto = texto.rstrip("\n") + "\n\n## ¿El modelo se mueve como el sargazo real?\n\n" + bloque + "\n"
+        texto = texto.rstrip("\n") + "\n\n## Does the model move like real sargassum?\n\n" + bloque + "\n"
     ruta.write_text(texto, encoding="utf-8", newline="\n")

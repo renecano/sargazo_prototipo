@@ -1,936 +1,935 @@
-# PMS · Predicción de Movimiento del Sargazo
+# PMS · Sargassum Movement Prediction
 
-**v0.5.2 · servidor: <http://74.208.218.146:3000> · demo en Vercel, que sigue en la v0.5.1: <https://pms-sargazo.vercel.app> · validación: <https://pms-sargazo.vercel.app/validacion>**
+**v0.5.2 · server: <http://74.208.218.146:3000> · demo on Vercel, still on v0.5.1: <https://pms-sargazo.vercel.app> · validation: <https://pms-sargazo.vercel.app/validacion>**
 
-PMS estima hacia dónde podría derivar un conglomerado de sargazo frente a la Península de
-Yucatán durante los próximos 5 días (120 h) y **a qué tramos de costa llegaría primero**. Lo
-hace con un **modelo de partículas brownianas** que mueve cada partícula con la **deriva de
-Stokes de la ola de viento** de SEMAR más un movimiento aleatorio. El resultado es una
-**probabilidad**, no una certeza: el archivo de oleaje es de muestra y el modelo no incluye
-viento ni corrientes. **La validación contra el sargazo visto por satélite muestra que todavía
-no predice el movimiento mejor que suponer que el sargazo se queda quieto** (ver abajo).
+PMS (*Predicción de Movimiento del Sargazo*) estimates where a cluster of sargassum off the
+Yucatán Peninsula could drift over the next 5 days (120 h) and **which stretches of coast it
+would reach first**. It does so with a **Brownian particle model** that moves each particle with
+the **Stokes drift of the wind waves** from SEMAR (the Mexican Navy) plus a random motion. The
+result is a **probability**, not a certainty: the wave file is a sample and the model does not
+include wind or currents. **Validation against the sargassum seen by satellite shows that it does
+not yet predict the movement better than assuming the sargassum stays still** (see below). The
+interface is in Spanish.
 
-La **v0.5.0 atiende las siete observaciones de SEMAR** a la v0.4.0: el falso contacto con
-tierra, la interpolación, el oleaje en movimiento, el movimiento no uniforme, las escalas, la
-información geográfica y la limpieza de la interfaz ([tabla](#qué-cambió-en-la-v050)).
+**v0.5.0 addresses SEMAR's seven observations** about v0.4.0: the false contact with land, the
+interpolation, the moving waves, the non-uniform movement, the scales, the geographic
+information and the cleanup of the interface ([table](#what-changed-in-v050)).
 
-![PMS: tabla de arribos y mapa tras tocar un tramo de costa](docs/captura_arribos.png)
+![PMS: arrivals table and map after tapping a stretch of coast](docs/captura_arribos.png)
 
-*Interfaz «carta náutica» en 1366×768. A la izquierda, el paso 3 con la tabla de arribos por
-tramo de costa; al tocar una fila el mapa va a ese tramo y a esa hora. En el mapa, la carta
-propia con la costa del modelo, el sargazo en púrpura (partículas con estela y densidad con
-trama), los anillos rojos de las varadas sobre la línea de costa y el oleaje. Abajo a la derecha, las escalas (km, millas náuticas,
-ola de 1 m y densidad); al pie, la línea de tiempo con fechas en UTC y en hora de Quintana Roo.*
+*"Nautical chart" interface at 1366×768. On the left, step 3 with the arrivals table by stretch
+of coast; tapping a row takes the map to that stretch and that hour. On the map, our own chart
+with the model's coast, the sargassum in purple (particles with a trail and hatched density),
+the red rings of the beached particles on the coastline, and the waves. Bottom right, the scales
+(km, nautical miles, 1 m wave and density); at the bottom, the timeline with dates in UTC and in
+Quintana Roo time.*
 
 ---
 
-## Contenido
+## Contents
 
-1. [Qué cambió en la v0.5.2](#qué-cambió-en-la-v052)
-   · [v0.5.1](#qué-cambió-en-la-v051) · [v0.5.0](#qué-cambió-en-la-v050)
-2. [¿El modelo se mueve como el sargazo real?](#el-modelo-se-mueve-como-el-sargazo-real)
-3. [El único archivo de entrada](#el-único-archivo-de-entrada)
-4. [El modelo browniano](#el-modelo-browniano)
-5. [La costa del modelo](#la-costa-del-modelo)
-6. [Interpolación](#interpolación)
-7. [La interfaz y el recorrido guiado](#la-interfaz-y-el-recorrido-guiado)
-8. [Ejemplo: 120 h frente a Cancún](#ejemplo-120-h-frente-a-cancún)
-9. [Cómo correrlo en local (Windows / PowerShell)](#cómo-correrlo-en-local-windows--powershell)
-10. [Despliegue](#despliegue)
+1. [What changed in v0.5.2](#what-changed-in-v052)
+   · [v0.5.1](#what-changed-in-v051) · [v0.5.0](#what-changed-in-v050)
+2. [Does the model move like real sargassum?](#does-the-model-move-like-real-sargassum)
+3. [The only input file](#the-only-input-file)
+4. [The Brownian model](#the-brownian-model)
+5. [The model's coast](#the-models-coast)
+6. [Interpolation](#interpolation)
+7. [The interface and the guided tour](#the-interface-and-the-guided-tour)
+8. [Example: 120 h off Cancún](#example-120-h-off-cancún)
+9. [How to run it locally (Windows / PowerShell)](#how-to-run-it-locally-windows--powershell)
+10. [Deployment](#deployment)
 11. [API](#api)
-12. [Mapa del repositorio](#mapa-del-repositorio)
-13. [Pruebas y rendimiento](#pruebas-y-rendimiento)
-14. [Límites honestos](#límites-honestos)
-15. [Siguiente paso](#siguiente-paso)
-16. [Preguntas para el profesor y SEMAR](#preguntas-para-el-profesor-y-semar)
-17. [Equipo](#equipo)
-18. [Créditos y atribuciones](#créditos-y-atribuciones)
+12. [Repository map](#repository-map)
+13. [Tests and performance](#tests-and-performance)
+14. [Honest limits](#honest-limits)
+15. [Next steps](#next-steps)
+16. [Questions for the professor and SEMAR](#questions-for-the-professor-and-semar)
+17. [Team](#team)
+18. [Credits and attributions](#credits-and-attributions)
 
 ---
 
-## Qué cambió en la v0.5.2
+## What changed in v0.5.2
 
-**Sección «Equipo».** Un botón **Equipo** en el encabezado (entre «Acerca del modelo» y
-«Recorrido guiado») abre un panel con el equipo, la institución y los seis integrantes. Se cierra
-con la × o con Esc, y el foco vuelve al botón. El **recorrido guiado** tiene un paso final (el 15)
-que señala ese botón. Los nombres viven solo en
-[`src/view/datos/equipo.json`](src/view/datos/equipo.json): la interfaz los lee de ahí y el
-README repite la lista (una prueba comprueba que coincidan, en orden y con la misma ortografía).
-Ni el modelo ni los resultados cambian.
+**"Equipo" (team) section.** An **Equipo** button in the header (between «Acerca del modelo»,
+about the model, and «Recorrido guiado», guided tour) opens a panel with the team, the
+institution and the six members. It closes with the × or with Esc, and focus returns to the
+button. The **guided tour** has a final step (the 15th) that points to that button. The names
+live only in [`src/view/datos/equipo.json`](src/view/datos/equipo.json): the interface reads them
+from there and the README repeats the list (a test checks that they match, in order and with the
+same spelling). Neither the model nor the results change.
 
-- **Celular.** La cabecera ocupaba una sola fila y en una pantalla de 390 px los botones de la
-  derecha (incluido «Equipo») quedaban fuera de la pantalla. Hasta 700 px de ancho la cabecera
-  pasa a tres filas (marca y estado, botones que se desplazan, pasos), los paneles ocupan el
-  ancho, y la línea de tiempo oculta los saltos de ±N h, las fechas, la rapidez del
-  conglomerado y los selectores de salto y velocidad para que quepan el botón de reproducir, la
-  hora y el control deslizante. La interfaz sigue pensada para escritorio: **no se hizo una
-  revisión completa para celular** más allá de estos puntos.
-- **Vercel ya no despliega solo.** `vercel.json` tenía `git.deploymentEnabled.main: true`, así
-  que fusionar a `main` creaba un despliegue de producción. Como la cuenta llegó al límite del
-  plan, se puso en `false`. La demo de Vercel se queda en la v0.5.1 hasta que se vuelva a
-  poner en `true` (y se haga espacio, ver [Almacenamiento en Vercel](#almacenamiento-en-vercel)).
-- Pruebas: `tests/test_equipo.py` (datos, ortografía, README, versión) y cuatro pruebas e2e
-  nuevas (panel con ratón y con teclado, los seis nombres, vista de celular y el paso final del
-  recorrido).
+- **Phones.** The header took up a single row, and on a 390 px screen the buttons on the right
+  (including «Equipo») ended up off screen. Up to 700 px wide the header becomes three rows
+  (brand and status, scrollable buttons, steps), the panels take the full width, and the timeline
+  hides the ±N h jumps, the dates, the cluster's speed and the jump and speed selectors so that
+  the play button, the hour and the slider fit. The interface is still designed for desktop: **no
+  full phone review was done** beyond these points.
+- **Vercel no longer deploys on its own.** `vercel.json` had `git.deploymentEnabled.main: true`,
+  so merging to `main` created a production deployment. Since the account reached the plan's
+  limit, it was set to `false`. The Vercel demo stays on v0.5.1 until it is set back to `true`
+  (and space is freed, see [Storage on Vercel](#storage-on-vercel)).
+- Tests: `tests/test_equipo.py` (data, spelling, README, version) and four new e2e tests (panel
+  with mouse and with keyboard, the six names, phone view and the final step of the tour).
 
-## Qué cambió en la v0.5.1
+## What changed in v0.5.1
 
-**Textos para el operador.** La interfaz mostraba información de desarrollo que no le sirve a
-quien opera PMS en SEMAR. Ahora solo dice lo que se necesita para usarla; lo técnico sigue
-disponible en el **modo técnico**, que aparece al abrir la app con `?tecnico=1`
-(<https://pms-sargazo.vercel.app/?tecnico=1>). Los avisos también siguen en la API
-(`/api/validacion`), en el registro del servidor (`pms.datos`) y en esta documentación. Ni el
-modelo ni los resultados cambian.
+**Texts for the operator.** The interface showed development information that is of no use to
+whoever operates PMS at SEMAR. Now it only says what is needed to use it; the technical side is
+still available in **technical mode**, which appears when the app is opened with `?tecnico=1`
+(<https://pms-sargazo.vercel.app/?tecnico=1>). The warnings also remain in the API
+(`/api/validacion`), in the server log (`pms.datos`) and in this documentation. Neither the model
+nor the results change.
 
-| Texto que se quitó de la pantalla | Dónde quedó |
+| Text removed from the screen | Where it ended up |
 |---|---|
-| Cabecera «Listo · dirmarea.txt validado (2 avisos)» y el enlace «detalle» | Cabecera: «Listo · datos del 1 oct 2026». El conteo de avisos y el «detalle», en modo técnico |
-| Panel de avisos del archivo: «Variación en el tiempo… → Pedir a SEMAR el pronóstico real…», «Máscara de mar de los datos vs costa del modelo: 64 nodos… → Esperable…», «6 verificaciones sin observaciones · 0.37 s» | Modo técnico (clic en el estado), `/api/validacion` y el registro del servidor |
-| «Validando · …» con los mensajes internos de la validación | «Cargando datos…»; el progreso interno, en modo técnico |
-| Leyenda: «Oleaje constante: los 41 bloques del archivo son idénticos» | Modo técnico (o «Oleaje del pronóstico: bloque +N h» si el archivo cambia) |
-| Leyenda: «Pronóstico probabilístico de muestra: solo oleaje, sin viento ni corrientes» | Una línea neutral al pie del resumen exportado; los límites completos, en este README y en `/validacion` |
-| Leyenda: enlace «Validación contra satélite →» | Discreto, en «Acerca del modelo» (menú de arriba a la derecha) |
-| Leyenda: «Ver detalle» (símbolos explicados y fuentes) | «Acerca del modelo» |
-| Paso 2: «γ y K_h son preliminares, sin calibrar. El período de la ola se supone T = 4.0·√H» | Modo técnico |
-| Paso 2: «Escala la deriva de Stokes…» | «Cuánto empuja la ola al sargazo…» |
-| Paso 1: «Fuera del recuadro punteado de la malla (lat 16.92…23.00, lon −92.08…−84.08)» | «Ese punto está fuera de la zona con datos de oleaje…» |
-| Resultado, «Ver detalle»: versión del modelo, identificador de la simulación, huella SHA-256 y advertencias | Modo técnico. «Radio P90» pasa a «Radio con el 90 %» y «fuera» a «fuera del área» |
-| Tooltip: «Tierra (costa del modelo)» y «extendida a la costa» | «Tierra»; «extendida a la costa», en modo técnico |
-| Errores con «Causa / Archivo / Acción» y rutas como `data/semar/` o `python main.py` | «No se pudieron cargar los datos de oleaje. Revise el archivo dirmarea.txt.»; la causa técnica, en modo técnico |
-| Recorrido guiado: «sus 41 bloques son idénticos», «preliminares y no calibrados», «T = 4.0·√H», «deriva de Stokes», «malla de 0.16°», «pronóstico de muestra, solo con oleaje», «el aviso de límites al pie» | Reescritos sin esos datos; el paso de la leyenda remite a «Acerca del modelo» |
-| Imagen exportada: «Pronóstico probabilístico; solo oleaje, sin viento ni corrientes» | Modo técnico |
-| Resumen exportado: «Límites del modelo» (5 puntos), «Huella del archivo», «bloques idénticos», versión del modelo | Una línea neutral al pie con el enlace a `/validacion`; lo demás, en el resumen del modo técnico |
-| Leyenda de densidad: «% del sargazo liberado por celda de 0.04° (≈ 4.4 × 4.2 km)» | «Densidad: % del sargazo liberado por celda de ≈ 4 km» |
+| Header «Listo · dirmarea.txt validado (2 avisos)» (ready, file validated, 2 warnings) and the «detalle» link | Header: «Listo · datos del 1 oct 2026» (ready, data from Oct 1, 2026). The warning count and the «detalle», in technical mode |
+| File warnings panel: variation over time and the request to SEMAR for the real forecast, sea mask of the data vs. the model's coast (64 nodes), "6 checks without observations · 0.37 s" | Technical mode (click on the status), `/api/validacion` and the server log |
+| «Validando · …» with the internal validation messages | «Cargando datos…» (loading data); the internal progress, in technical mode |
+| Legend: constant waves, the file's 41 blocks are identical | Technical mode (or the forecast block +N h if the file changes) |
+| Legend: sample probabilistic forecast, waves only, no wind or currents | A neutral line at the foot of the exported summary; the full limits, in this README and in `/validacion` |
+| Legend: «Validación contra satélite →» link (validation against satellite) | Discreet, in «Acerca del modelo» (menu at the top right) |
+| Legend: «Ver detalle» (see details: explained symbols and sources) | «Acerca del modelo» |
+| Step 2: γ and K_h are preliminary, uncalibrated; the wave period is assumed T = 4.0·√H | Technical mode |
+| Step 2: "Scales the Stokes drift…" | "How much the wave pushes the sargassum…" |
+| Step 1: "Outside the dotted box of the grid (lat 16.92…23.00, lon −92.08…−84.08)" | "That point is outside the area with wave data…" |
+| Result, «Ver detalle»: model version, simulation identifier, SHA-256 fingerprint and warnings | Technical mode. "P90 radius" becomes "Radius with 90 %" and "outside" becomes "outside the area" |
+| Tooltip: "Land (model's coast)" and "extended to the coast" | "Land"; "extended to the coast", in technical mode |
+| Errors with "Cause / File / Action" and paths such as `data/semar/` or `python main.py` | "The wave data could not be loaded. Check the dirmarea.txt file."; the technical cause, in technical mode |
+| Guided tour: identical blocks, "preliminary and uncalibrated", "T = 4.0·√H", "Stokes drift", "0.16° grid", "sample forecast, waves only", "the limits notice at the foot" | Rewritten without that data; the legend step refers to «Acerca del modelo» |
+| Exported image: probabilistic forecast, waves only, no wind or currents | Technical mode |
+| Exported summary: "Limits of the model" (5 points), "File fingerprint", "identical blocks", model version | A neutral line at the foot with the link to `/validacion`; the rest, in the technical mode summary |
+| Density legend: "% of the released sargassum per 0.04° cell (≈ 4.4 × 4.2 km)" | "Density: % of the released sargassum per ≈ 4 km cell" |
 
-La leyenda queda con lo que se lee en el mapa: escala km/MN, norte, flecha de ola de 1 m, las
-clases de densidad y los símbolos de sargazo a flote, varado, trayectoria central y zona
-probable. Las clases de densidad se quedan porque son parte del mapa y fueron la respuesta a
-la observación 5 de SEMAR (densidad con unidades y rangos). Las pruebas
-`test_sin_tecnico_no_aparecen_textos_de_desarrollo` y `test_con_tecnico_aparecen_los_avisos`
-recorren toda la interfaz, el recorrido guiado y el resumen exportado en los dos modos.
+The legend keeps what is read on the map: km/NM scale, north, 1 m wave arrow, the density
+classes and the symbols for floating and beached sargassum, central trajectory and probable zone.
+The density classes stay because they are part of the map and were the answer to SEMAR's
+observation 5 (density with units and ranges). The tests
+`test_sin_tecnico_no_aparecen_textos_de_desarrollo` and `test_con_tecnico_aparecen_los_avisos`
+go through the whole interface, the guided tour and the exported summary in both modes.
 
-## Qué cambió en la v0.5.0
+## What changed in v0.5.0
 
-SEMAR vio la v0.4.0 y dio siete observaciones. Lo que les gustó se conserva: el **recorrido
-guiado** y la **hoja de la izquierda que guía paso a paso**, ahora actualizados con todo lo nuevo.
+SEMAR saw v0.4.0 and made seven observations. What they liked is kept: the **guided tour** and
+the **left-hand sheet that guides step by step**, now updated with everything new.
 
-| Observación de SEMAR | Cómo quedó resuelta |
+| SEMAR's observation | How it was resolved |
 |---|---|
-| 1. Marca contacto con tierra donde no la hay | La costa del modelo era un polígono dibujado a mano de 92 vértices. Ahora es una **máscara de ~105 m derivada de la línea de costa de OpenStreetMap**, la misma que dibuja la carta. «Varado» es tocar esa línea; ninguna partícula se dibuja sobre tierra. [Detalle](#la-costa-del-modelo) |
-| 2. Interpolación | Auditadas y documentadas las tres (espacial, temporal y visual), con pruebas contra casos analíticos. Se corrigieron dos fallas: mar sin ola junto a la costa y direcciones que se cancelan. [Detalle](#interpolación) |
-| 3. Oleaje en movimiento | Trazos que fluyen hacia donde viaja la ola; largo y rapidez proporcionales a la altura, sincronizados con la hora. Interruptor para dejarlos fijos u ocultarlos; se apagan solos con `prefers-reduced-motion`. La interfaz dice si los bloques del archivo son idénticos |
-| 4. Que se note que el movimiento no es uniforme | Estela de 6 h detrás de cada partícula, más larga y de tono más intenso cuanto más rápida; rapidez del conglomerado en nudos y km/h que cambia con la hora; en pausa, el cursor sobre una partícula da su rapidez y su rumbo |
-| 5. Escalas | Barra doble en km y millas náuticas que sigue al zoom; flecha de ola de «1 m» a escala fija en cualquier zoom; densidad con unidades y rangos; línea de tiempo con fechas en UTC y en hora de Quintana Roo, marcas por día, «hora N de 120», saltos de 3/6/12 h y velocidad; km, MN y nudos en los resultados; coordenadas también en grados y minutos; radio inicial a escala del mapa |
-| 6. Información geográfica | Localidades, islas, cabos, bahías y puertos de OpenStreetMap, con rótulos que no se enciman y aparecen según el zoom. Tres mapas base: carta propia (no usa internet), satélite (Sentinel-2 cloudless 2016, CC BY 4.0) y calles |
-| 7. Mucha información | Por defecto solo el mapa, el paso actual, la línea de tiempo y un resultado principal. Lo demás, bajo «Ver detalle». [Qué se quitó](#qué-se-quitó-o-se-escondió) |
+| 1. It marks contact with land where there is none | The model's coast was a hand-drawn polygon with 92 vertices. Now it is a **~105 m mask derived from the OpenStreetMap coastline**, the same one the chart draws. "Beached" means touching that line; no particle is drawn over land. [Details](#the-models-coast) |
+| 2. Interpolation | All three (spatial, temporal and visual) audited and documented, with tests against analytical cases. Two faults were fixed: sea without waves next to the coast, and directions that cancel out. [Details](#interpolation) |
+| 3. Moving waves | Strokes that flow toward where the wave travels; length and speed proportional to the height, synchronized with the hour. A switch to freeze or hide them; they turn off on their own with `prefers-reduced-motion`. The interface says whether the file's blocks are identical |
+| 4. Make it visible that the movement is not uniform | A 6 h trail behind each particle, longer and more intense the faster it goes; the cluster's speed in knots and km/h, changing with the hour; when paused, hovering over a particle gives its speed and heading |
+| 5. Scales | Double bar in km and nautical miles that follows the zoom; "1 m" wave arrow at a fixed scale at any zoom; density with units and ranges; timeline with dates in UTC and in Quintana Roo time, day marks, "hour N of 120", jumps of 3/6/12 h and speed; km, NM and knots in the results; coordinates also in degrees and minutes; initial radius at the map's scale |
+| 6. Geographic information | Towns, islands, capes, bays and ports from OpenStreetMap, with labels that do not overlap and appear according to the zoom. Three base maps: our own chart (does not use the internet), satellite (Sentinel-2 cloudless 2016, CC BY 4.0) and streets |
+| 7. Too much information | By default only the map, the current step, the timeline and one main result. The rest, under «Ver detalle» (see details). [What was removed](#what-was-removed-or-hidden) |
 
-Además:
+In addition:
 
-- **Tabla de arribos por tramo de costa** como resultado principal: primer arribo (fecha y
-  hora), porcentaje que llega y distancia recorrida. Al tocar una fila, el mapa va a ese tramo
-  y a esa hora.
-- **Exportar**: imagen del mapa (PNG) y resumen de una página para imprimir o guardar como PDF,
-  con fecha, parámetros, tabla de arribos, escalas y límites del modelo.
-- El modelo pasa a **`pms-browniano-0.4.0`** porque la costa y la interpolación cambian los
-  resultados ([cuánto](#cuánto-cambian-los-resultados)).
+- **Arrivals table by stretch of coast** as the main result: first arrival (date and time),
+  percentage that arrives and distance traveled. Tapping a row takes the map to that stretch and
+  that hour.
+- **Export**: image of the map (PNG) and a one-page summary to print or save as PDF, with the
+  date, parameters, arrivals table, scales and limits of the model.
+- The model becomes **`pms-browniano-0.4.0`** because the coast and the interpolation change the
+  results ([by how much](#how-much-the-results-change)).
 
-## ¿El modelo se mueve como el sargazo real?
+## Does the model move like real sargassum?
 
-El profesor preguntó cómo sabemos que el comportamiento del modelo es real. La v0.4.0 lo midió
-y la v0.5.0 lo **repitió completo con su modelo (`pms-browniano-0.4.0`) y su costa**:
-toma días de 2022–2026 con sargazo visto por satélite (AFAI de USF en NOAA AOML), siembra
-partículas donde estaba, las mueve con el modelo usando el oleaje real de esas fechas
-(MFWAM de Copernicus Marine, escrito como `dirmarea.txt` en el formato de SEMAR) y compara
-contra lo que el satélite vio 3, 5 y 7 días después. La referencia mínima es suponer que el sargazo **no se
-mueve** (persistencia, E0).
+The professor asked how we know that the model's behavior is real. v0.4.0 measured it and v0.5.0
+**repeated it in full with its own model (`pms-browniano-0.4.0`) and coast**: it takes days from
+2022–2026 with sargassum seen by satellite (USF's AFAI at NOAA AOML), seeds particles where it
+was, moves them with the model using the real waves of those dates (MFWAM from Copernicus Marine,
+written as `dirmarea.txt` in SEMAR's format) and compares against what the satellite saw 3, 5 and
+7 days later. The minimum reference is to assume that the sargassum **does not move**
+(persistence, E0).
 
 <!-- validacion:inicio (generado por scripts/validar.py; no editar a mano) -->
-**Con datos satelitales 2022–2026, el modelo de PMS (solo oleaje) no se distingue de suponer que el sargazo no se mueve; ni agregando corrientes (E4 Corriente SMOC total + browniano) se supera a la persistencia.**
+**With 2022–2026 satellite data, the PMS model (waves only) cannot be distinguished from assuming that the sargassum does not move; not even adding currents (E4 Total SMOC current + Brownian) beats persistence.**
 
-FSS a 25 km (1 = perfecto) en 11 casos de evaluación 2025–2026 (γ y K_h de E3 calibrados con 13 casos anteriores), media e IC 95 %:
+FSS at 25 km (1 = perfect) in 11 evaluation cases from 2025–2026 (E3's γ and K_h calibrated with 13 earlier cases), mean and 95 % CI:
 
-| Experimento | +3 d | +5 d | +7 d |
+| Experiment | +3 d | +5 d | +7 d |
 |---|---|---|---|
-| E0 Persistencia | 0.374 [0.291–0.451] | 0.353 [0.271–0.424] | 0.363 [0.307–0.409] |
-| E1 Solo browniano | 0.381 [0.296–0.458]<br>Δ vs E0 +0.007 [+0.000, +0.013] | 0.357 [0.274–0.429]<br>Δ vs E0 +0.003 [-0.006, +0.013] | 0.370 [0.312–0.418]<br>Δ vs E0 +0.007 [+0.000, +0.015] |
-| E2 PMS tal cual | 0.377 [0.296–0.449]<br>Δ vs E0 +0.002 [-0.018, +0.023] | 0.332 [0.254–0.404]<br>Δ vs E0 -0.021 [-0.044, +0.001] | 0.344 [0.278–0.407]<br>Δ vs E0 -0.020 [-0.055, +0.017] |
-| E3 PMS calibrado | 0.377 [0.293–0.453]<br>Δ vs E0 +0.003 [-0.003, +0.009] | 0.351 [0.270–0.423]<br>Δ vs E0 -0.002 [-0.009, +0.006] | 0.363 [0.308–0.409]<br>Δ vs E0 +0.000 [-0.005, +0.007] |
-| E4 Corriente SMOC total + browniano | 0.358 [0.271–0.435]<br>Δ vs E0 -0.016 [-0.075, +0.046] | 0.284 [0.218–0.348]<br>Δ vs E0 -0.069 [-0.132, -0.003] | 0.256 [0.191–0.318]<br>Δ vs E0 -0.107 [-0.164, -0.047] |
-| E5 Corriente sin Stokes + viento 1 % + ola | 0.340 [0.259–0.414]<br>Δ vs E0 -0.034 [-0.092, +0.024] | 0.270 [0.200–0.334]<br>Δ vs E0 -0.083 [-0.143, -0.017] | 0.225 [0.162–0.287]<br>Δ vs E0 -0.138 [-0.185, -0.085] |
-| E5 Corriente sin Stokes + viento 2 % + ola | 0.297 [0.226–0.366]<br>Δ vs E0 -0.078 [-0.125, -0.034] | 0.255 [0.187–0.317]<br>Δ vs E0 -0.099 [-0.152, -0.040] | 0.199 [0.137–0.259]<br>Δ vs E0 -0.164 [-0.208, -0.122] |
-| E5 Corriente sin Stokes + viento 3 % + ola | 0.282 [0.213–0.351]<br>Δ vs E0 -0.092 [-0.145, -0.044] | 0.227 [0.168–0.280]<br>Δ vs E0 -0.126 [-0.173, -0.076] | 0.180 [0.122–0.241]<br>Δ vs E0 -0.183 [-0.228, -0.137] |
+| Experimento | +3 d | +5 d | +7 d |
+| E0 Persistence | 0.374 [0.291–0.451] | 0.353 [0.271–0.424] | 0.363 [0.307–0.409] |
+| E1 Brownian only | 0.381 [0.296–0.458]<br>Δ vs E0 +0.007 [+0.000, +0.013] | 0.357 [0.274–0.429]<br>Δ vs E0 +0.003 [-0.006, +0.013] | 0.370 [0.312–0.418]<br>Δ vs E0 +0.007 [+0.000, +0.015] |
+| E2 PMS as is | 0.377 [0.296–0.449]<br>Δ vs E0 +0.002 [-0.018, +0.023] | 0.332 [0.254–0.404]<br>Δ vs E0 -0.021 [-0.044, +0.001] | 0.344 [0.278–0.407]<br>Δ vs E0 -0.020 [-0.055, +0.017] |
+| E3 PMS calibrated | 0.377 [0.293–0.453]<br>Δ vs E0 +0.003 [-0.003, +0.009] | 0.351 [0.270–0.423]<br>Δ vs E0 -0.002 [-0.009, +0.006] | 0.363 [0.308–0.409]<br>Δ vs E0 +0.000 [-0.005, +0.007] |
+| E4 Total SMOC current + Brownian | 0.358 [0.271–0.435]<br>Δ vs E0 -0.016 [-0.075, +0.046] | 0.284 [0.218–0.348]<br>Δ vs E0 -0.069 [-0.132, -0.003] | 0.256 [0.191–0.318]<br>Δ vs E0 -0.107 [-0.164, -0.047] |
+| E5 Current without Stokes + 1 % wind + wave | 0.340 [0.259–0.414]<br>Δ vs E0 -0.034 [-0.092, +0.024] | 0.270 [0.200–0.334]<br>Δ vs E0 -0.083 [-0.143, -0.017] | 0.225 [0.162–0.287]<br>Δ vs E0 -0.138 [-0.185, -0.085] |
+| E5 Current without Stokes + 2 % wind + wave | 0.297 [0.226–0.366]<br>Δ vs E0 -0.078 [-0.125, -0.034] | 0.255 [0.187–0.317]<br>Δ vs E0 -0.099 [-0.152, -0.040] | 0.199 [0.137–0.259]<br>Δ vs E0 -0.164 [-0.208, -0.122] |
+| E5 Current without Stokes + 3 % wind + wave | 0.282 [0.213–0.351]<br>Δ vs E0 -0.092 [-0.145, -0.044] | 0.227 [0.168–0.280]<br>Δ vs E0 -0.126 [-0.173, -0.076] | 0.180 [0.122–0.241]<br>Δ vs E0 -0.183 [-0.228, -0.137] |
 
-Reporte completo con método, casos y limitaciones: [docs/validacion.md](docs/validacion.md) · página en la app: `/validacion`.
+Full report with method, cases and limitations (in Spanish): [docs/validacion.md](docs/validacion.md) · page in the app: `/validacion`.
 <!-- validacion:fin -->
 
-**Qué cambió respecto a la validación de la v0.4.0** (modelo 0.3.0 y costa manual), FSS a 25 km
-en los mismos 11 casos de evaluación, diferencia contra la persistencia (E0):
+**What changed with respect to the v0.4.0 validation** (model 0.3.0 and manual coast), FSS at
+25 km in the same 11 evaluation cases, difference against persistence (E0):
 
-| Experimento | +3 d | +5 d | +7 d |
+| Experiment | +3 d | +5 d | +7 d |
 |---|---|---|---|
-| E2 PMS tal cual, v0.4.0 | +0.002 [−0.017, +0.024] | −0.022 [−0.045, +0.001] | −0.019 [−0.055, +0.018] |
-| E2 PMS tal cual, v0.5.0 | +0.002 [−0.018, +0.023] | −0.021 [−0.044, +0.001] | −0.020 [−0.055, +0.017] |
-| E3 PMS calibrado, v0.4.0 | +0.003 [−0.004, +0.009] | −0.002 [−0.009, +0.006] | −0.001 [−0.006, +0.005] |
-| E3 PMS calibrado, v0.5.0 | +0.003 [−0.003, +0.009] | −0.002 [−0.009, +0.006] | +0.000 [−0.005, +0.007] |
+| E2 PMS as is, v0.4.0 | +0.002 [−0.017, +0.024] | −0.022 [−0.045, +0.001] | −0.019 [−0.055, +0.018] |
+| E2 PMS as is, v0.5.0 | +0.002 [−0.018, +0.023] | −0.021 [−0.044, +0.001] | −0.020 [−0.055, +0.017] |
+| E3 PMS calibrated, v0.4.0 | +0.003 [−0.004, +0.009] | −0.002 [−0.009, +0.006] | −0.001 [−0.006, +0.005] |
+| E3 PMS calibrated, v0.5.0 | +0.003 [−0.003, +0.009] | −0.002 [−0.009, +0.006] | +0.000 [−0.005, +0.007] |
 
-**La conclusión no cambia**: ni E2 ni E3 se distinguen de la persistencia en ningún horizonte,
-y la calibración vuelve a elegir el mínimo movimiento de la rejilla (γ = 0, K_h = 1 m²/s). Las
-diferencias son de una a dos milésimas. Es lo esperable: la costa nueva cambia sobre todo qué
-pasa junto a la orilla, y el FSS se mide en todo el mar despejado, donde el modelo casi no
-mueve el sargazo en 3 a 7 días. Dos cosas sí se movieron:
+**The conclusion does not change**: neither E2 nor E3 can be distinguished from persistence at
+any horizon, and the calibration again chooses the minimum movement of the grid (γ = 0,
+K_h = 1 m²/s). The differences are one to two thousandths. This is to be expected: the new coast
+mostly changes what happens next to the shore, and the FSS is measured over all the clear sea,
+where the model barely moves the sargassum in 3 to 7 days. Two things did move:
 
-- **Casos de calibración: 13 en vez de 14.** El mar que se evalúa sale de la máscara de costa;
-  con la nueva cambia un poco la fracción despejada de cada día. Salen C20220304 y C20220623 y
-  entra C20220626. Los 11 casos de evaluación son los mismos.
-- **E1 (solo movimiento aleatorio) le gana a la persistencia a +3 y +7 días** por +0.007, con
-  el límite inferior del intervalo en +0.000; en la v0.4.0 solo a +7 días. Es una mejora
-  mínima, sin oleaje, y no se le puede atribuir a PMS.
+- **13 calibration cases instead of 14.** The sea that is evaluated comes from the coast mask;
+  with the new one, the clear fraction of each day changes slightly. C20220304 and C20220623 drop
+  out and C20220626 comes in. The 11 evaluation cases are the same.
+- **E1 (random motion only) beats persistence at +3 and +7 days** by +0.007, with the lower bound
+  of the interval at +0.000; in v0.4.0 only at +7 days. It is a minimal improvement, without
+  waves, and cannot be attributed to PMS.
 
-La corrida completa tardó 93 min en el equipo de 8 GB con 2 procesos
-(`python scripts/validar.py --procesos 2`); si se interrumpe, continúa desde la caché.
+The full run took 93 min on the 8 GB computer with 2 processes
+(`python scripts/validar.py --procesos 2`); if interrupted, it continues from the cache.
 
-### Qué cambió en la v0.4.0
+### What changed in v0.4.0
 
-- **Validación** contra el sargazo observado por satélite: paquete `validacion/`,
-  `python scripts/validar.py` (todo desde cero con un comando), resultados en
-  [`docs/validacion/`](docs/validacion/), reporte en [`docs/validacion.md`](docs/validacion.md)
-  (lo genera el script; verifica sus propios conteos),
-  fuentes en [`docs/fuentes_validacion.md`](docs/fuentes_validacion.md) y página `/validacion`
-  enlazada desde «Acerca del modelo».
-- **Forzamientos de Copernicus Marine** (toolbox `copernicusmarine`, cuenta gratuita con
-  `copernicusmarine login`; las credenciales no entran al repositorio): ola de viento MFWAM a
-  0.083° (reanálisis de 0.2° antes de nov 2022) y corriente SMOC a 0.083°. El viento de E5 viene
-  de ERA5 vía Open-Meteo. Una primera corrida con oleaje y corriente de Open-Meteo quedó bloqueada
-  por su cuota diaria y se rehizo completa con Copernicus.
-- **`scripts/generar_dirmarea.py`**: escribe un `dirmarea.txt` con la ola de viento real de una
-  fecha, en el mismo formato que el de SEMAR (`python main.py --datos <carpeta>` lo usa).
-- **El producto no cambió en esa versión**: siguió usando solo `dirmarea.txt` y el modelo
-  `pms-browniano-0.3.0`. `simular()` delega en `integrar()` (posiciones iniciales y hora de inicio libres) con
-  resultados idénticos byte a byte.
-- **CI en verde** de nuevo ahora que el repositorio es público.
+- **Validation** against the sargassum observed by satellite: `validacion/` package,
+  `python scripts/validar.py` (everything from scratch with one command), results in
+  [`docs/validacion/`](docs/validacion/), report in [`docs/validacion.md`](docs/validacion.md)
+  (generated by the script; it verifies its own counts), sources in
+  [`docs/fuentes_validacion.md`](docs/fuentes_validacion.md) and a `/validacion` page linked from
+  «Acerca del modelo».
+- **Copernicus Marine forcings** (`copernicusmarine` toolbox, free account with
+  `copernicusmarine login`; the credentials do not enter the repository): MFWAM wind waves at
+  0.083° (0.2° reanalysis before Nov 2022) and SMOC current at 0.083°. The wind in E5 comes from
+  ERA5 via Open-Meteo. A first run with waves and current from Open-Meteo was blocked by its daily
+  quota and was redone in full with Copernicus.
+- **`scripts/generar_dirmarea.py`**: writes a `dirmarea.txt` with the real wind waves of a date,
+  in the same format as SEMAR's (`python main.py --datos <folder>` uses it).
+- **The product did not change in that version**: it kept using only `dirmarea.txt` and the
+  `pms-browniano-0.3.0` model. `simular()` delegates to `integrar()` (free initial positions and
+  start time) with byte-for-byte identical results.
+- **CI green** again now that the repository is public.
 
-### Qué cambió en la v0.3.0
+### What changed in v0.3.0
 
 | | v0.2.0 | v0.3.0 |
 |---|---|---|
-| Entrada | `salidadatos.txt` (viento) + `dirmarea.txt` (oleaje) | **Solo `dirmarea.txt`**; el viento se eliminó del repositorio y del código |
-| Modelo | `pms-lagrangiano-0.2.0`: arrastre del viento α·u_w + difusión | **`pms-browniano-0.3.0`**: deriva de Stokes de la ola + movimiento browniano |
-| Parámetros | α (arrastre del viento), K_h | **γ** (factor de la deriva por oleaje), **K_h** |
-| Malla | La del viento; el oleaje se interpolaba (estaba desplazado 0.08°) | La **nativa** de `dirmarea.txt`, sin interpolar mallas |
-| Interfaz | Panel oscuro a la izquierda y mapa | **«Carta náutica»**: tema claro, mapa a pantalla completa, **tres pasos** y **recorrido guiado** |
+| Input | `salidadatos.txt` (wind) + `dirmarea.txt` (waves) | **Only `dirmarea.txt`**; the wind was removed from the repository and the code |
+| Model | `pms-lagrangiano-0.2.0`: wind drag α·u_w + diffusion | **`pms-browniano-0.3.0`**: Stokes drift of the wave + Brownian motion |
+| Parameters | α (wind drag), K_h | **γ** (wave drift factor), **K_h** |
+| Grid | The wind's; the waves were interpolated (they were offset by 0.08°) | The **native** one of `dirmarea.txt`, without interpolating grids |
+| Interface | Dark panel on the left and map | **"Nautical chart"**: light theme, full-screen map, **three steps** and a **guided tour** |
 
-## El único archivo de entrada
+## The only input file
 
-`data/semar/dirmarea.txt`: oleaje de viento entregado por SEMAR como muestra. El repositorio
-es **público**, así que el archivo también lo es; está **pendiente confirmar la autorización de
-SEMAR** para difundirlo (ver
-[`data/semar/README.md`](data/semar/README.md)).
+`data/semar/dirmarea.txt`: wind waves provided by SEMAR as a sample. The repository is
+**public**, so the file is too; **SEMAR's authorization** to distribute it is **yet to be
+confirmed** (see [`data/semar/README.md`](data/semar/README.md)).
 
-| Elemento | Formato |
+| Element | Format |
 |---|---|
-| Separador | `;` |
-| Encabezado | `LON;LAT;dirolavto;alturaolavto` |
-| Bloques | 41, cada uno empieza con `01OCT2026 00 h` (fecha base, hora base, hora de pronóstico h = 0, 3, …, 120) |
-| Filas por bloque | 4 794: malla 94 × 51 de 0.16°, lon −98.00 … −83.12, lat 23 … 15 (de norte a sur, de oeste a este) |
-| `dirolavto` | Dirección **desde** la que viene la ola de viento (grados, 0 = norte) |
-| `alturaolavto` | Altura de la ola de viento (m) |
-| Relleno | `-9.99e+08` = sin dato (tierra) → NaN |
+| Separator | `;` |
+| Header | `LON;LAT;dirolavto;alturaolavto` |
+| Blocks | 41, each starting with `01OCT2026 00 h` (base date, base hour, forecast hour h = 0, 3, …, 120) |
+| Rows per block | 4,794: 94 × 51 grid at 0.16°, lon −98.00 … −83.12, lat 23 … 15 (north to south, west to east) |
+| `dirolavto` | Direction **from** which the wind wave comes (degrees, 0 = north) |
+| `alturaolavto` | Wind wave height (m) |
+| Fill | `-9.99e+08` = no data (land) → NaN |
 
-**Dominio del modelo**: el recuadro de Yucatán alineado a esa malla, lon −92.08 … −84.08 y
-lat 16.92 … 23.00: 51 × 39 = 1 989 nodos, de los cuales 1 295 tienen ola.
+**Model domain**: the Yucatán box aligned to that grid, lon −92.08 … −84.08 and
+lat 16.92 … 23.00: 51 × 39 = 1,989 nodes, of which 1,295 have waves.
 
-**Hallazgos del archivo de muestra** (verificados por el validador y por
+**Findings about the sample file** (verified by the validator and by
 `tests/test_validador.py::test_datos_reales_de_semar`):
 
-- Los **41 bloques son idénticos** byte por byte: el oleaje no cambia en el tiempo. El validador
-  lo reporta como advertencia y el modelo igual interpola entre bloques cada 3 h, así que
-  funcionará sin cambios cuando lleguen datos que sí varíen.
-- La fecha (1 oct 2026 00 UTC) es de muestra.
-- En el dominio, la altura va de 0.11 a 1.82 m (media 1.02 m). Frente a Cancún la ola viene
-  del ESE (~107°) con ~1.1 m.
-- La máscara de mar del archivo y la costa del modelo difieren en 64 nodos de 1 989
-  (9 con ola sobre «tierra» del modelo, 55 sin ola sobre «mar» del modelo). Es esperable: la
-  malla de oleaje es de ~17 km y la costa, de ~100 m.
+- The **41 blocks are identical** byte for byte: the waves do not change over time. The validator
+  reports it as a warning and the model still interpolates between blocks every 3 h, so it will
+  work unchanged when data that does vary arrives.
+- The date (Oct 1, 2026 00 UTC) is a sample.
+- In the domain, the height ranges from 0.11 to 1.82 m (mean 1.02 m). Off Cancún the wave comes
+  from the ESE (~107°) with ~1.1 m.
+- The file's sea mask and the model's coast differ in 64 nodes out of 1,989 (9 with waves over
+  the model's "land", 55 without waves over the model's "sea"). This is to be expected: the wave
+  grid is ~17 km and the coast, ~100 m.
 
-**El validador** (`src/ingestion/validador.py`) no se detiene en el primer error y reporta
-cada hallazgo con la causa, el archivo y la acción. Revisa:
+**The validator** (`src/ingestion/validador.py`) does not stop at the first error and reports
+each finding with the cause, the file and the action. It checks:
 
-- encabezado y columnas, filas defectuosas y fecha legible (mapa propio de meses en inglés);
-- horas +0 a +120 cada 3 h, sin huecos ni desorden;
-- malla regular de 0.16°, rectangular, igual en todos los bloques, y cobertura del dominio;
-- relleno → NaN, con dirección y altura faltando juntas;
-- rangos: altura de 0 a 20 m y dirección de 0 a 360°;
-- advertencia por bloques idénticos;
-- comparación de la máscara de mar con la costa del modelo.
+- header and columns, defective rows and a readable date (its own map of months in English);
+- hours +0 to +120 every 3 h, without gaps or disorder;
+- a regular 0.16° grid, rectangular, the same in all blocks, and coverage of the domain;
+- fill → NaN, with direction and height missing together;
+- ranges: height from 0 to 20 m and direction from 0 to 360°;
+- a warning for identical blocks;
+- comparison of the sea mask with the model's coast.
 
-## El modelo browniano
+## The Brownian model
 
-`pms-browniano-0.4.0`. Para cada partícula y cada paso Δt = 1 h:
+`pms-browniano-0.4.0`. For each particle and each step Δt = 1 h:
 
 ```
-X(t+Δt) = X(t) + u_ola(X,t)·Δt + √(2·K_h·Δt)·ξ ,     ξ ~ N(0, 1) en cada eje
+X(t+Δt) = X(t) + u_wave(X,t)·Δt + √(2·K_h·Δt)·ξ ,     ξ ~ N(0, 1) on each axis
 
-|u_ola| = γ · 2π³·H² / (g·T³)     hacia donde viaja la ola (dirolavto + 180°)
-T = 4.0·√H                        período SUPUESTO (el archivo no trae período)
+|u_wave| = γ · 2π³·H² / (g·T³)    toward where the wave travels (dirolavto + 180°)
+T = 4.0·√H                        ASSUMED period (the file has no period)
 ```
 
-Es la **deriva de Stokes** superficial de una ola en aguas profundas. Con el período
-supuesto se simplifica a |u_ola| ≈ γ · 0.0988·√H: con H = 1.25 m, T ≈ 4.5 s y
-|u_ola| ≈ **0.11 m/s** (unos 9.5 km por día).
+It is the surface **Stokes drift** of a deep-water wave. With the assumed period it simplifies to
+|u_wave| ≈ γ · 0.0988·√H: with H = 1.25 m, T ≈ 4.5 s and |u_wave| ≈ **0.11 m/s** (about 9.5 km
+per day).
 
-| Parámetro | Qué hace | Valor por defecto | Rango | Estado |
+| Parameter | What it does | Default | Range | Status |
 |---|---|---|---|---|
-| **γ** | Escala la deriva de Stokes: 0 la apaga, 1 es la estimación base, 3 la triplica | 1 | 0–3 | Preliminar, sin calibrar |
-| **K_h** | Intensidad del movimiento browniano: cuánto se dispersan las partículas al azar | 10 m²/s | 0–100 | Preliminar, sin calibrar |
-| Radio inicial | Tamaño del conglomerado al soltarlo | 5 km | 0.5–50 | — |
-| Partículas | Cuántas partículas representan al conglomerado | 2 000 | 100–5 000 | — |
-| Horizonte | Horas simuladas | 120 h | 24–120 | — |
-| Semilla | Misma semilla y mismos ajustes dan el mismo resultado | 2026 | — | — |
+| **γ** | Scales the Stokes drift: 0 turns it off, 1 is the base estimate, 3 triples it | 1 | 0–3 | Preliminary, uncalibrated |
+| **K_h** | Intensity of the Brownian motion: how much the particles disperse at random | 10 m²/s | 0–100 | Preliminary, uncalibrated |
+| Initial radius | Size of the cluster when released | 5 km | 0.5–50 | — |
+| Particles | How many particles represent the cluster | 2,000 | 100–5,000 | — |
+| Horizon | Simulated hours | 120 h | 24–120 | — |
+| Seed | The same seed and settings give the same result | 2026 | — | — |
 
-**El supuesto del período.** `dirmarea.txt` trae altura y dirección, pero no período. La
-deriva de Stokes depende fuertemente del período (∝ 1/T³). T = 4.0·√H es una relación
-empírica aproximada para mar de viento en desarrollo, documentada en `src/config.py`, en este
-README y en la interfaz (paso 2, «Avanzado», y recorrido guiado). Si SEMAR entrega el
-período, basta con usarlo en `src/model/campos.py`.
+**The period assumption.** `dirmarea.txt` has height and direction, but no period. The Stokes
+drift depends strongly on the period (∝ 1/T³). T = 4.0·√H is an approximate empirical relation
+for a developing wind sea, documented in `src/config.py`, in this README and in the interface
+(step 2, «Avanzado» (advanced), and the guided tour). If SEMAR provides the period, it is enough
+to use it in `src/model/campos.py`.
 
-**Implementación** (`src/model/`):
+**Implementation** (`src/model/`):
 
-- la altura y la dirección se interpolan en el espacio y en el tiempo como se explica en
-  [Interpolación](#interpolación);
-- el término determinista se integra por punto medio (RK2);
-- el paso de metros a grados corrige la longitud por cos(lat);
-- el segmento que recorre cada partícula en un paso se revisa contra la costa **cada media
-  celda de la máscara (~50 m)**; si la toca, la partícula queda **varada** en el último punto
-  en el mar (bisección) y ya no se mueve. Queda **fuera del dominio** si sale del recuadro;
-- la semilla hace reproducibles las corridas.
+- the height and direction are interpolated in space and time as explained in
+  [Interpolation](#interpolation);
+- the deterministic term is integrated with the midpoint method (RK2);
+- the conversion from meters to degrees corrects longitude by cos(lat);
+- the segment each particle travels in a step is checked against the coast **every half cell of
+  the mask (~50 m)**; if it touches it, the particle is **beached** at the last point at sea
+  (bisection) and no longer moves. It is **outside the domain** if it leaves the box;
+- the seed makes the runs reproducible.
 
-**Salidas**:
+**Outputs**:
 
-- **tabla de arribos** por tramo de costa: hora del primer arribo y del arribo mediano,
-  fracción de partículas (Alta ≥ 30 %, Media ≥ 10 %, Baja ≥ 2 %, Muy baja), distancia recorrida
-  en línea recta (mediana, en km y millas náuticas) y recuadro del tramo;
-- centroide de las partículas a flote, con su rapidez y su rumbo hora por hora;
-- radio P90 a su alrededor;
-- registro JSON con la huella SHA-256 de `dirmarea.txt` y una bitácora.
+- **arrivals table** by stretch of coast: time of the first arrival and of the median arrival,
+  fraction of particles (High ≥ 30 %, Medium ≥ 10 %, Low ≥ 2 %, Very low), straight-line distance
+  traveled (median, in km and nautical miles) and the stretch's bounding box;
+- centroid of the floating particles, with its speed and heading hour by hour;
+- P90 radius around it;
+- JSON record with the SHA-256 fingerprint of `dirmarea.txt` and a log.
 
-La interfaz deriva de las posiciones la **densidad** (porcentaje del sargazo liberado por
-celda de 0.04°, ~4.4 × 4.2 km) y la **zona del 90 %** (el menor conjunto de esas celdas con el
-90 % de las partículas).
+From the positions, the interface derives the **density** (percentage of the released sargassum
+per 0.04° cell, ~4.4 × 4.2 km) and the **90 % zone** (the smallest set of those cells with 90 % of
+the particles).
 
-## La costa del modelo
+## The model's coast
 
-**La causa del falso contacto con tierra.** La costa de la v0.4.0 era una simplificación
-manual: 92 vértices para la península, Cozumel, Isla Mujeres (4 vértices) y el occidente de
-Cuba. No salía de los nodos de relleno de la malla, como se sospechaba, y la interfaz nunca la
-dibujaba: el anillo de «varado» aparecía sobre el mar del mapa base. Medido contra la línea de
-costa de OpenStreetMap, ese polígono se separaba 1.5 km de mediana, 8.7 km en el percentil 90
-y hasta 17.6 km, y marcaba como tierra 4 076 km² de mar en Quintana Roo (Bahía de la Ascensión,
-Bahía de Chetumal, laguna de Yalahau).
+**The cause of the false contact with land.** The coast in v0.4.0 was a manual simplification: 92
+vertices for the peninsula, Cozumel, Isla Mujeres (4 vertices) and western Cuba. It did not come
+from the grid's fill nodes, as was suspected, and the interface never drew it: the "beached" ring
+appeared over the sea of the base map. Measured against the OpenStreetMap coastline, that polygon
+was off by a median of 1.5 km, 8.7 km at the 90th percentile and up to 17.6 km, and it marked as
+land 4,076 km² of sea in Quintana Roo (Bahía de la Ascensión, Bahía de Chetumal, Yalahau lagoon).
 
-Caso que lo reproduce (el punto por defecto de la interfaz: 21.12° N, 86.66° O, 2 000
-partículas, 120 h, v0.4.0): el **41.5 % de las partículas «varadas» quedaba a más de 1 km de
-tierra real y el 17.8 % a más de 3 km**. Una de ellas «varaba» a la hora 36 en 21.188° N,
-86.768° O, en medio de la Bahía de Mujeres, a 3.8 km de la tierra más cercana. Frente a Tulum
-el error era al revés: el 42 % de las varadas quedaba dibujado tierra adentro.
+A case that reproduces it (the interface's default point: 21.12° N, 86.66° W, 2,000 particles,
+120 h, v0.4.0): **41.5 % of the "beached" particles were more than 1 km from real land and 17.8 %
+more than 3 km**. One of them "beached" at hour 36 at 21.188° N, 86.768° W, in the middle of the
+Bahía de Mujeres, 3.8 km from the nearest land. Off Tulum the error was the other way around: 42 %
+of the beached particles were drawn inland.
 
-**La corrección.**
+**The fix.**
 
-- `scripts/construir_costa.py` descarga la línea de costa de **OpenStreetMap** (vías
-  `natural=coastline`, 4 009 vías y 347 412 vértices, datos al 16/09/2026), la rasteriza a
-  **0.001° (~105 m)** e inunda el mar desde mar abierto: lo que el mar no alcanza es tierra.
-  El resultado es `src/model/datos/costa.npz` (1 bit por celda, 86 KB). Se eligió OSM porque
-  es la costa que se ve en el mapa: Natural Earth 10 m se separa de ella 0.8 km de mediana (y
-  marca tierra a 2 km de San Miguel de Cozumel) y GSHHG, 0.2 km de mediana y hasta 3.6 km.
-- Comprobación independiente: la máscara da 188 815 km² de tierra en el dominio; GSHHG en
-  resolución completa, 189 183 km² (0.2 % de diferencia).
-- **La interfaz descarga esa misma máscara** (`/api/costa/tierra.bin`, 63 KB con gzip) y con
-  ella pinta la carta, valida el punto de liberación y anima. Las pruebas comprueban que el
-  navegador y el modelo dan el mismo «tierra o mar» y que ninguna partícula se dibuja sobre
-  tierra, tampoco entre dos horas guardadas.
-- El criterio de varado revisaba 4 puntos por paso (cada ~375 m con pasos grandes) contra una
-  máscara de 440 m: una partícula podía saltarse la zona hotelera de Cancún o Isla Mujeres.
-  Ahora revisa cada ~50 m.
-- Los **tramos de costa** pasan de 15 a 20: Isla Mujeres, Isla Contoy, Banco Chinchorro, los
-  arrecifes del Banco de Campeche y la Bahía de Chetumal tienen el suyo. Sus límites son una
-  convención de PMS (latitudes y longitudes fijas, listadas en `src/model/costa.py` y en el
-  detalle del resultado), no una división oficial.
-- Las posiciones se guardan redondeadas a 0.0002° (~22 m). El registro y el navegador cuidan
-  que ese redondeo no meta a tierra una partícula que estaba en el mar.
+- `scripts/construir_costa.py` downloads the **OpenStreetMap** coastline (`natural=coastline`
+  ways, 4,009 ways and 347,412 vertices, data as of 2026-09-16), rasterizes it at **0.001°
+  (~105 m)** and floods the sea from the open sea: whatever the sea does not reach is land. The
+  result is `src/model/datos/costa.npz` (1 bit per cell, 86 KB). OSM was chosen because it is the
+  coast seen on the map: Natural Earth 10 m is off from it by a median of 0.8 km (and marks land
+  2 km from San Miguel de Cozumel), and GSHHG by a median of 0.2 km and up to 3.6 km.
+- Independent check: the mask gives 188,815 km² of land in the domain; GSHHG at full resolution,
+  189,183 km² (0.2 % difference).
+- **The interface downloads that same mask** (`/api/costa/tierra.bin`, 63 KB with gzip) and uses
+  it to paint the chart, validate the release point and animate. The tests check that the browser
+  and the model give the same "land or sea" and that no particle is drawn over land, not even
+  between two saved hours.
+- The beaching criterion checked 4 points per step (every ~375 m with large steps) against a
+  440 m mask: a particle could skip over Cancún's hotel zone or Isla Mujeres. Now it checks every
+  ~50 m.
+- The **stretches of coast** go from 15 to 20: Isla Mujeres, Isla Contoy, Banco Chinchorro, the
+  reefs of the Campeche Bank and the Bahía de Chetumal have their own. Their limits are a PMS
+  convention (fixed latitudes and longitudes, listed in `src/model/costa.py` and in the details of
+  the result), not an official division.
+- Positions are saved rounded to 0.0002° (~22 m). The record and the browser make sure that this
+  rounding does not put on land a particle that was at sea.
 
-### La franja al norte de Cancún
+### The strip north of Cancún
 
-Al norte de Cancún, hacia Isla Contoy, la carta mostraba una hilera de anillos de «varado»
-sobre una línea que apenas se veía. **Esa franja es tierra real**: la barra de Isla Blanca,
-que en la máscara mide de 3 a 21 celdas de ancho (unos 300 m entre 21.34° y 21.36° N), e
-Isla Contoy, de unas 4 celdas. El modelo vara ahí correctamente; lo que fallaba era el
-dibujo. La carta tomaba una sola muestra de la máscara por pixel y pintaba el borde de la
-tierra con tinta de costa: en los zooms 9 y 10, donde un pixel abarca de 150 a 300 m, la
-barra quedaba como una línea de tinta de 1 o 2 pixeles o desaparecía.
+North of Cancún, toward Isla Contoy, the chart showed a row of "beached" rings over a line that
+was barely visible. **That strip is real land**: the Isla Blanca barrier, which in the mask is 3 to
+21 cells wide (about 300 m between 21.34° and 21.36° N), and Isla Contoy, about 4 cells wide. The
+model beaches particles there correctly; what failed was the drawing. The chart took a single
+sample of the mask per pixel and painted the edge of the land with coast ink: at zooms 9 and 10,
+where a pixel covers 150 to 300 m, the barrier became an ink line 1 or 2 pixels wide or
+disappeared.
 
-Ahora cada pixel toma hasta 4 × 4 muestras de la máscara y es tierra si alguna lo es, y la
-tierra de 2 pixeles o menos de ancho se rellena con el color de la tierra y lleva la tinta de
-la costa por fuera. **El modelo no cambió**, solo el dibujo. Con los datos de SEMAR y una
-liberación en 21.40° N, 86.65° O, las 1 922 partículas varadas tienen tierra o costa dibujada
-a 2 pixeles o menos en los zooms 8.5 a 11; lo comprueba la prueba
-`test_la_tierra_angosta_se_dibuja_y_lo_varado_queda_sobre_tierra_visible`.
+Now each pixel takes up to 4 × 4 samples of the mask and is land if any of them is, and land 2
+pixels wide or less is filled with the land color and has the coast ink on the outside. **The
+model did not change**, only the drawing. With SEMAR's data and a release at 21.40° N, 86.65° W,
+all 1,922 beached particles have land or coast drawn within 2 pixels at zooms 8.5 to 11; the test
+`test_la_tierra_angosta_se_dibuja_y_lo_varado_queda_sobre_tierra_visible` checks it.
 
-**Límites de la costa.** No resuelve canales ni bocas de menos de ~200 m: las lagunas que
-solo comunican por ahí (Nichupté, por ejemplo) cuentan como tierra. No distingue playa,
-manglar, arrecife ni muelle. Depende de cómo esté trazada la costa en OpenStreetMap.
+**Limits of the coast.** It does not resolve channels or inlets of less than ~200 m: lagoons that
+only connect through them (Nichupté, for example) count as land. It does not distinguish beach,
+mangrove, reef or pier. It depends on how the coast is traced in OpenStreetMap.
 
-### Cuánto cambian los resultados
+### How much the results change
 
-Mismos parámetros (2 000 partículas, 120 h, γ = 1, K_h = 10 m²/s, semilla 2026), antes y
-después de la corrección de la costa y de la interpolación:
+Same parameters (2,000 particles, 120 h, γ = 1, K_h = 10 m²/s, seed 2026), before and after the
+correction of the coast and the interpolation:
 
-| Punto de liberación | Varado en 120 h, v0.4.0 | Varado en 120 h, v0.5.0 | Arribo principal, v0.5.0 |
+| Release point | Beached in 120 h, v0.4.0 | Beached in 120 h, v0.5.0 | Main arrival, v0.5.0 |
 |---|---|---|---|
-| Cancún (punto por defecto) | 100 % | 100 % | Cancún, 91.7 % |
-| Frente a Cancún, a 30 km | 93.8 % | 77.0 % | Isla Mujeres, 33.6 % |
-| Mar abierto (21.00° N, 86.30° O) | 18.9 % | 13.4 % | Cancún, 13.2 % |
-| Canal de Cozumel | 18.4 % | 99.5 % | Playa del Carmen, 54.7 % |
-| Frente a Tulum, a 20 km | 100 % | 100 % | Tulum, 98.2 % |
-| Frente a Sian Ka'an | 58.9 % | 99.7 % | Sian Ka'an, 99.7 % |
-| Frente a Mahahual, a 15 km | 100 % | 100 % | Mahahual, 100 % |
-| Este de Cozumel | 100 % | 100 % | Cozumel, 100 % |
+| Cancún (default point) | 100 % | 100 % | Cancún, 91.7 % |
+| Off Cancún, 30 km out | 93.8 % | 77.0 % | Isla Mujeres, 33.6 % |
+| Open sea (21.00° N, 86.30° W) | 18.9 % | 13.4 % | Cancún, 13.2 % |
+| Cozumel Channel | 18.4 % | 99.5 % | Playa del Carmen, 54.7 % |
+| Off Tulum, 20 km out | 100 % | 100 % | Tulum, 98.2 % |
+| Off Sian Ka'an | 58.9 % | 99.7 % | Sian Ka'an, 99.7 % |
+| Off Mahahual, 15 km out | 100 % | 100 % | Mahahual, 100 % |
+| East of Cozumel | 100 % | 100 % | Cozumel, 100 % |
 
-Los dos cambios grandes (canal de Cozumel y Sian Ka'an) vienen de la interpolación: en la
-v0.4.0 las partículas se quedaban sin deriva en la franja de mar sin ola junto a la costa.
-Frente a Cancún baja porque la costa ya no está 3 km mar adentro.
+The two large changes (Cozumel Channel and Sian Ka'an) come from the interpolation: in v0.4.0 the
+particles were left without drift in the strip of sea without waves next to the coast. Off Cancún
+it drops because the coast is no longer 3 km out to sea.
 
-## Interpolación
+## Interpolation
 
-Hay tres. Las reglas de las dos primeras están en `src/model/campos.py`; la interfaz usa las
-mismas (`src/view/js/datos.js`) y una prueba compara ambas.
+There are three. The rules for the first two are in `src/model/campos.py`; the interface uses the
+same ones (`src/view/js/datos.js`) and a test compares both.
 
-**a) Espacial: del nodo de la malla a la posición de la partícula.**
+**a) Spatial: from the grid node to the particle's position.**
 
-- Cada valor del archivo se toma **en su nodo** (LON, LAT). Los nodos caen en −92.08, −91.92…
-  porque la malla de SEMAR empieza en −98°: ese residuo de 0.08° no es un desfase del modelo.
-  Comparado con la costa real, el relleno del archivo coincide al 96.8 % sin desplazar la
-  malla y entre 95.8 y 97.4 % desplazándola ±0.08°: no hay evidencia de que los valores estén
-  en esquinas de celda, pero la diferencia (unos 8 nodos de 1 989) no permite descartarlo.
-  Es una [pregunta para SEMAR](#preguntas-para-el-profesor-y-semar).
-- Entre nodos, **bilineal**: la altura directamente y la dirección por sus componentes seno y
-  coseno (350° y 10° dan 0°, no 180°). Los nodos sin dato no entran en el promedio y los pesos
-  se renormalizan. Fuera de la malla se usa el nodo del borde.
-- **Falla corregida 1.** La malla de 0.16° dejaba sin ola celdas enteras de mar: 5 288 km² del
-  dominio (1.4 % del mar), entre ellos la franja frente a Playa del Carmen, Akumal y Sian
-  Ka'an. Una partícula que entraba ahí se quedaba sin deriva. Ahora cada nodo sin dato vecino
-  de nodos con dato toma su promedio, hasta 2 nodos hacia la costa. Quedan sin ola 279 km², al
-  fondo de la Bahía de Chetumal. El hover avisa cuando la ola es «extendida a la costa».
-- **Falla corregida 2.** Si las direcciones que se promedian se cancelan (90° y 270° a partes
-  iguales), salía «del norte» con la rapidez completa. Ahora no hay dirección y la deriva es
-  cero. En el archivo de muestra no ocurre: la resultante mínima entre nodos vecinos es 0.82.
+- Each value in the file is taken **at its node** (LON, LAT). The nodes fall at −92.08, −91.92…
+  because SEMAR's grid starts at −98°: that 0.08° remainder is not an offset of the model.
+  Compared with the real coast, the file's fill matches at 96.8 % without shifting the grid and
+  between 95.8 and 97.4 % shifting it ±0.08°: there is no evidence that the values are at cell
+  corners, but the difference (about 8 nodes out of 1,989) does not rule it out. It is a
+  [question for SEMAR](#questions-for-the-professor-and-semar).
+- Between nodes, **bilinear**: the height directly and the direction through its sine and cosine
+  components (350° and 10° give 0°, not 180°). Nodes without data do not enter the average and the
+  weights are renormalized. Outside the grid, the edge node is used.
+- **Fixed fault 1.** The 0.16° grid left entire cells of sea without waves: 5,288 km² of the domain
+  (1.4 % of the sea), including the strip off Playa del Carmen, Akumal and Sian Ka'an. A particle
+  that entered there was left without drift. Now each node without data that neighbors nodes with
+  data takes their average, up to 2 nodes toward the coast. 279 km² remain without waves, deep in
+  the Bahía de Chetumal. The hover tells you when the wave is "extended to the coast".
+- **Fixed fault 2.** If the directions being averaged cancel out (90° and 270° in equal parts), the
+  result was "from the north" at full speed. Now there is no direction and the drift is zero. It
+  does not happen in the sample file: the minimum resultant between neighboring nodes is 0.82.
 
-**b) Temporal: entre bloques de 3 h.** Lineal en altura, seno y coseno. Antes del primer
-bloque y después del último se usa el más cercano; los bloques pueden tener cualquier
-espaciado. El integrador (punto medio) evalúa la ola a media hora del paso. Con el archivo de
-muestra los 41 bloques son idénticos y no tiene efecto; con bloques distintos, las pruebas
-comprueban que el navegador y el modelo dan la misma ola en horas intermedias.
+**b) Temporal: between 3 h blocks.** Linear in height, sine and cosine. Before the first block and
+after the last, the nearest one is used; the blocks can have any spacing. The integrator
+(midpoint) evaluates the wave halfway through the hourly step. With the sample file the 41 blocks
+are identical and it has no effect; with different blocks, the tests check that the browser and
+the model give the same wave at intermediate hours.
 
-**c) Visual: entre horas guardadas.** La simulación guarda una posición por hora. La interfaz
-dibuja cada partícula en la **línea recta entre las dos horas que la rodean**, así que la
-animación es continua a cualquier velocidad. Esa recta es el mismo segmento que el modelo
-revisó contra la costa. Como las posiciones se guardan redondeadas a ~22 m, unas pocas
-posiciones intermedias rozan una celda de tierra (6 de 213 042 en el caso de Cancún); en ese
-caso la partícula se dibuja en el último punto de la recta que sigue en el mar.
+**c) Visual: between saved hours.** The simulation saves one position per hour. The interface draws
+each particle on the **straight line between the two hours around it**, so the animation is
+continuous at any speed. That line is the same segment the model checked against the coast. Since
+positions are saved rounded to ~22 m, a few intermediate positions graze a land cell (6 of 213,042
+in the Cancún case); in that case the particle is drawn at the last point of the line that is still
+at sea.
 
-**Pruebas** (`tests/test_interpolacion.py`): campo lineal reproducido con error < 10⁻¹²; valor
-exacto en los nodos y promedio a media celda; continuidad entre celdas; borde de la malla;
-seno y coseno; direcciones opuestas; nodos sin dato y franja costera; rampa temporal exacta,
-bloques irregulares y extremos; y el integrador contra dos soluciones exactas (velocidad
-lineal en el tiempo y cizalla).
+**Tests** (`tests/test_interpolacion.py`): linear field reproduced with error < 10⁻¹²; exact value
+at the nodes and average at half a cell; continuity between cells; grid edge; sine and cosine;
+opposite directions; nodes without data and coastal strip; exact temporal ramp, irregular blocks
+and extremes; and the integrator against two exact solutions (velocity linear in time, and shear).
 
-## La interfaz y el recorrido guiado
+## The interface and the guided tour
 
-Diseño propio de **carta náutica**: papel crema, tinta azul marino, IBM Plex Sans para el
-texto y IBM Plex Mono para los datos. El mapa ocupa toda la pantalla y los controles flotan
-sobre él.
+Our own **nautical chart** design: cream paper, navy blue ink, IBM Plex Sans for text and IBM Plex
+Mono for data. The map takes up the whole screen and the controls float over it.
 
-**A la vista por defecto**: el mapa, la hoja del paso actual, la línea de tiempo y una
-leyenda mínima con las escalas. Los **tres pasos**, uno a la vez:
+**Visible by default**: the map, the sheet of the current step, the timeline and a minimal legend
+with the scales. The **three steps**, one at a time:
 
-1. **Punto de liberación**: clic en el mar o lat/lon (se muestran también en grados y
-   minutos); el círculo punteado es el radio inicial, a escala del mapa.
-2. **Ajustes**: horizonte y, plegado en «Avanzado», radio, partículas, γ, K_h y semilla.
-3. **Resultado**: la **tabla de arribos** por tramo de costa (primer arribo en hora de
-   Quintana Roo, porcentaje que llega y distancia en km y MN). Tocar una fila lleva el mapa a
-   ese tramo y a esa hora. «Ver detalle» tiene el porcentaje varado, el radio con el 90 %, la
-   rapidez media, las horas en UTC y los parámetros (en modo técnico, además, la versión del
-   modelo, la huella del archivo y las advertencias). Dos botones exportan la imagen del mapa y
-   el resumen de una página.
+1. **Release point**: click on the sea or lat/lon (also shown in degrees and minutes); the dotted
+   circle is the initial radius, at the map's scale.
+2. **Settings**: horizon and, folded under «Avanzado» (advanced), radius, particles, γ, K_h and
+   seed.
+3. **Result**: the **arrivals table** by stretch of coast (first arrival in Quintana Roo time,
+   percentage that arrives and distance in km and NM). Tapping a row takes the map to that stretch
+   and that hour. «Ver detalle» (see details) has the beached percentage, the radius with 90 %, the
+   mean speed, the times in UTC and the parameters (in technical mode, also the model version, the
+   file's fingerprint and the warnings). Two buttons export the map image and the one-page summary.
 
-**El mapa.**
+**The map.**
 
-- **Mapa base** («Mapa y capas»): la **carta propia**, pintada con la máscara de costa del
-  modelo y sin internet; **satélite** (Sentinel-2 cloudless 2016 de EOX); y **calles**
-  (OpenStreetMap). Sobre el satélite las capas cambian a trazo claro.
-- **Localidades y puertos** de OpenStreetMap: aparecen según el zoom y su tamaño, sin
-  encimarse. El rombo marca los poblados con puerto o terminal marítima. Las bahías, canales,
-  islas y arrecifes van en cursiva.
-- **Oleaje**: trazos que fluyen hacia donde viaja la ola. Su largo es la altura a 22 px por
-  metro en cualquier zoom, y su rapidez también es proporcional a la altura. Se puede dejar
-  fijo (una flecha por nodo con dato) u ocultar.
-- **Partículas**: cuadro púrpura con borde (rosa claro sobre el satélite) en la posición
-  interpolada entre horas, con estela de 6 h en tres tonos según la rapidez (menos de 0.2 kn,
-  de 0.2 a 0.4 kn, más de 0.4 kn). Anillo rojo hueco con halo para las varadas.
-- **Densidad** en cuatro clases (0.2–1, 1–5, 5–20 y ≥ 20 % del sargazo liberado por celda de
-  0.04°): mancha translúcida de bordes suaves con trama diagonal, recortada a la costa. La
-  zona con el 90 % es una línea fina. [Colores y contraste](#paleta-del-sargazo-y-contraste).
-- **Tierra angosta**: las barras e islas más delgadas que un pixel de la pantalla (la franja
-  de Isla Blanca al norte de Cancún, Isla Contoy) se dibujan como tierra con un ancho mínimo,
-  para que lo varado no parezca flotar en el mar. [Detalle](#la-franja-al-norte-de-cancún).
-- **Hover**: coordenadas en decimales y en grados y minutos, y la ola interpolada como en el
-  modelo. En pausa, sobre una partícula: su rapidez (kn y km/h) y su rumbo.
+- **Base map** («Mapa y capas», map and layers): **our own chart**, painted with the model's coast
+  mask and without internet; **satellite** (Sentinel-2 cloudless 2016 by EOX); and **streets**
+  (OpenStreetMap). Over the satellite the layers switch to light strokes.
+- **Towns and ports** from OpenStreetMap: they appear according to the zoom and their size, without
+  overlapping. The diamond marks towns with a port or maritime terminal. Bays, channels, islands
+  and reefs are in italics.
+- **Waves**: strokes that flow toward where the wave travels. Their length is the height at 22 px
+  per meter at any zoom, and their speed is also proportional to the height. They can be frozen
+  (one arrow per node with data) or hidden.
+- **Particles**: purple square with a border (light pink over the satellite) at the position
+  interpolated between hours, with a 6 h trail in three tones according to speed (less than 0.2 kn,
+  0.2 to 0.4 kn, more than 0.4 kn). Hollow red ring with a halo for the beached ones.
+- **Density** in four classes (0.2–1, 1–5, 5–20 and ≥ 20 % of the released sargassum per 0.04°
+  cell): a translucent patch with soft edges and diagonal hatching, clipped to the coast. The zone
+  with 90 % is a thin line. [Colors and contrast](#sargassum-palette-and-contrast).
+- **Narrow land**: barriers and islands thinner than a screen pixel (the Isla Blanca strip north of
+  Cancún, Isla Contoy) are drawn as land with a minimum width, so that what is beached does not
+  seem to float at sea. [Details](#the-strip-north-of-cancún).
+- **Hover**: coordinates in decimals and in degrees and minutes, and the wave interpolated as in
+  the model. When paused, over a particle: its speed (kn and km/h) and its heading.
 
-**Escalas y leyenda** (abajo a la derecha): barra doble en km y millas náuticas que sigue al
-zoom, norte, flecha de ola de 1 m, clases de densidad con su unidad y los símbolos (a flote,
-varado, trayectoria central y zona probable). **«Acerca del modelo»** (arriba a la derecha)
-explica cada símbolo, lista las fuentes y, discreto, enlaza la validación contra satélite.
+**Scales and legend** (bottom right): double bar in km and nautical miles that follows the zoom,
+north, 1 m wave arrow, density classes with their unit and the symbols (floating, beached, central
+trajectory and probable zone). **«Acerca del modelo»** (about the model, top right) explains each
+symbol, lists the sources and, discreetly, links to the validation against satellite.
 
-**Línea de tiempo**: reproducir o pausar, «Hora N de 120», deslizador con una marca por día,
-fecha en UTC y en hora de Quintana Roo (UTC−5), rapidez y rumbo del conglomerado, saltos de 3,
-6 o 12 h y velocidad de 3 a 24 h/s. Teclas: espacio; ← y → una hora; con Mayús, un salto.
+**Timeline**: play or pause, "hour N of 120", a slider with one mark per day, date in UTC and in
+Quintana Roo time (UTC−5), speed and heading of the cluster, jumps of 3, 6 or 12 h and speed from 3
+to 24 h/s. Keys: space; ← and → one hour; with Shift, one jump.
 
-**Estado** en una sola línea: «Cargando datos…», «Listo · datos del 1 oct 2026»,
-«Calculando…» o el error en lenguaje sencillo. Si el archivo falta o no es válido, un velo dice
-«No se pudieron cargar los datos de oleaje. Revise el archivo dirmarea.txt.»
+**Status** in a single line: loading data, ready with the date of the data, calculating, or the
+error in plain language. If the file is missing or invalid, an overlay says that the wave data
+could not be loaded and asks to check the `dirmarea.txt` file.
 
-**Modo técnico** (`?tecnico=1`): el estado lleva el conteo de avisos y un «detalle» con cada
-verificación del archivo (causa y acción); la leyenda, la nota de los bloques del archivo; el
-paso 2, la nota sobre γ, K_h y el período de ola; el resultado, la versión del modelo, la
-huella del archivo y las advertencias; los errores, su causa, el archivo y la acción; el
-resumen exportado, los límites del modelo y la huella.
-**Historial** plegado: fecha, arribo principal y % varado; clic para reabrir.
+**Technical mode** (`?tecnico=1`): the status carries the warning count and a «detalle» (details)
+with each check of the file (cause and action); the legend, the note on the file's blocks; step 2,
+the note on γ, K_h and the wave period; the result, the model version, the file's fingerprint and
+the warnings; the errors, their cause, the file and the action; the exported summary, the limits
+of the model and the fingerprint. **History** folded: date, main arrival and % beached; click to
+reopen.
 
-### Paleta del sargazo y contraste
+### Sargassum palette and contrast
 
-En la primera v0.5.0 el sargazo iba en dorado y sobre la carta se confundía con la tierra, que
-es de color ante: la partícula lenta daba 1.6:1 contra la tierra y la densidad parecían islas.
-Ahora va en **púrpura** sobre la carta y las calles y en **rosa claro** sobre el satélite, un
-tono que no tienen la tierra ni el mar de ningún mapa base, y no depende solo del tono:
+In the first v0.5.0 the sargassum was gold, and over the chart it got mixed up with the land, which
+is buff colored: the slow particle gave 1.6:1 against the land and the density patches looked like
+islands. Now it is **purple** over the chart and the streets and **light pink** over the satellite,
+a tone that neither the land nor the sea of any base map has, and it does not depend on tone alone:
 
-- **a flote**: cuadro relleno con borde del color contrario al mapa;
-- **varado**: anillo hueco rojo con halo;
-- **densidad**: mancha de bordes suaves con trama de líneas diagonales, recortada a la costa;
-- **zona con el 90 %**: una línea fina, sin esquinas rectas.
+- **floating**: filled square with a border in the color opposite to the map;
+- **beached**: hollow red ring with a halo;
+- **density**: a patch with soft edges and diagonal line hatching, clipped to the coast;
+- **zone with 90 %**: a thin line, without straight corners.
 
 <!-- contraste:inicio (generado por scripts/medir_contraste.py; no editar a mano) -->
-Razón de contraste WCAG (1 = igual, 21 = negro sobre blanco) contra la **mediana** de la tierra y del mar de cada mapa base; en negritas, lo que llega a 3:1, el mínimo de WCAG para objetos gráficos. Lo genera `python scripts/medir_contraste.py`; detalle y extremos claro y oscuro en [`docs/contraste.md`](docs/contraste.md).
+WCAG contrast ratio (1 = equal, 21 = black on white) against the **median** of the land and the sea of each base map; in bold, what reaches 3:1, the WCAG minimum for graphical objects. Generated by `python scripts/medir_contraste.py`; details and light and dark extremes in [`docs/contraste.md`](docs/contraste.md).
 
-| Elemento | Forma | Carta: tierra · mar | Satélite: tierra · mar | Calles: tierra · mar |
+| Element | Shape | Chart: land · sea | Satellite: land · sea | Streets: land · sea |
 |---|---|---|---|---|
-| Partícula a flote, lenta | cuadro relleno con borde | **3.3** · **4.3** | **5.5** · **7.2** | **3.9** · **3.5** |
-| Partícula a flote, media | cuadro relleno con borde | **5.9** · **7.7** | **7.3** · **9.6** | **6.8** · **6.2** |
-| Partícula a flote, rápida | cuadro relleno con borde | **9.9** · **12.9** | **10.1** · **13.3** | **11.5** · **10.4** |
-| Densidad 0.2–1 % (línea de la trama) | trama diagonal | 1.0 · 1.3 | 1.1 · 1.4 | 1.4 · 1.3 |
-| Densidad 1–5 % (línea de la trama) | trama diagonal | 1.3 · 1.7 | 1.5 · 1.9 | 1.9 · 1.7 |
-| Densidad 5–20 % (línea de la trama) | trama diagonal | 1.8 · 2.4 | 2.2 · 2.9 | 2.5 · 2.3 |
-| Densidad ≥ 20 % (línea de la trama) | trama diagonal | 2.6 · **3.4** | **3.1** · **4.1** | **3.4** · **3.1** |
-| Zona con el 90 % (línea) | línea fina | **6.0** · **7.8** | **6.8** · **8.9** | **7.5** · **6.7** |
-| Varado | anillo hueco con halo | **3.7** · **4.8** | **3.9** · **5.2** | **4.2** · **3.8** |
+| Floating particle, slow | filled square with border | **3.3** · **4.3** | **5.5** · **7.2** | **3.9** · **3.5** |
+| Floating particle, medium | filled square with border | **5.9** · **7.7** | **7.3** · **9.6** | **6.8** · **6.2** |
+| Floating particle, fast | filled square with border | **9.9** · **12.9** | **10.1** · **13.3** | **11.5** · **10.4** |
+| Density 0.2–1 % (hatching line) | diagonal hatching | 1.0 · 1.3 | 1.1 · 1.4 | 1.4 · 1.3 |
+| Density 1–5 % (hatching line) | diagonal hatching | 1.3 · 1.7 | 1.5 · 1.9 | 1.9 · 1.7 |
+| Density 5–20 % (hatching line) | diagonal hatching | 1.8 · 2.4 | 2.2 · 2.9 | 2.5 · 2.3 |
+| Density ≥ 20 % (hatching line) | diagonal hatching | 2.6 · **3.4** | **3.1** · **4.1** | **3.4** · **3.1** |
+| Zone with 90 % (line) | thin line | **6.0** · **7.8** | **6.8** · **8.9** | **7.5** · **6.7** |
+| Beached | hollow ring with halo | **3.7** · **4.8** | **3.9** · **5.2** | **4.2** · **3.8** |
 
-Fondos medidos: carta propia: tierra `#e3d3a8` y mar `#eef1ea`; calles: tierra `#e6e5c9` y mar `#cedcd6`; satélite: tierra `#223a35` y mar `#10223a`.
+Measured backgrounds: own chart: land `#e3d3a8` and sea `#eef1ea`; streets: land `#e6e5c9` and sea `#cedcd6`; satellite: land `#223a35` and sea `#10223a`.
 
-Diferencia de color ΔE (CIE76; más de ~10 ya se distingue a simple vista) entre la partícula a flote media y lo que la rodea, con visión normal y con daltonismo simulado:
+Color difference ΔE (CIE76; above ~10 it can already be told apart at a glance) between the medium floating particle and what surrounds it, with normal vision and with simulated color blindness:
 
-| Mapa base | Visión | vs tierra | vs mar | vs varado |
+| Base map | Vision | vs. land | vs. sea | vs. beached |
 |---|---|---|---|---|
-| Carta propia | visión normal | 100 | 96 | 81 |
-| Carta propia | protanopía | 90 | 83 | 77 |
-| Carta propia | deuteranopía | 80 | 73 | 83 |
-| Carta propia | tritanopía | 59 | 72 | 52 |
-| Calles | visión normal | 100 | 92 | 81 |
-| Calles | protanopía | 87 | 76 | 77 |
-| Calles | deuteranopía | 77 | 65 | 83 |
-| Calles | tritanopía | 67 | 69 | 52 |
-| Satélite | visión normal | 81 | 78 | 82 |
-| Satélite | protanopía | 63 | 65 | 76 |
-| Satélite | deuteranopía | 64 | 70 | 80 |
-| Satélite | tritanopía | 72 | 80 | 61 |
+| Own chart | normal vision | 100 | 96 | 81 |
+| Own chart | protanopia | 90 | 83 | 77 |
+| Own chart | deuteranopia | 80 | 73 | 83 |
+| Own chart | tritanopia | 59 | 72 | 52 |
+| Streets | normal vision | 100 | 92 | 81 |
+| Streets | protanopia | 87 | 76 | 77 |
+| Streets | deuteranopia | 77 | 65 | 83 |
+| Streets | tritanopia | 67 | 69 | 52 |
+| Satellite | normal vision | 81 | 78 | 82 |
+| Satellite | protanopia | 63 | 65 | 76 |
+| Satellite | deuteranopia | 64 | 70 | 80 |
+| Satellite | tritanopia | 72 | 80 | 61 |
 <!-- contraste:fin -->
 
-Lo que no llega a 3:1: las clases bajas de densidad, que son tenues a propósito (poca opacidad
-es poco sargazo), y las partículas sobre lo más claro del satélite (playas y zonas urbanas),
-donde las separa su borde oscuro.
+What does not reach 3:1: the low density classes, which are faint on purpose (low opacity means
+little sargassum), and the particles over the lightest parts of the satellite (beaches and urban
+areas), where their dark border separates them.
 
-### Qué se quitó o se escondió
+### What was removed or hidden
 
-| Elemento de la v0.4.0 | En la v0.5.0 |
+| Element in v0.4.0 | In v0.5.0 |
 |---|---|
-| Rosa de los vientos decorativa | Se quitó; queda una flecha de norte junto a la escala |
-| Interruptor «Mostrar oleaje» en la cabecera | Pasó al panel «Mapa y capas», cerrado por defecto |
-| Leyenda con 4 símbolos siempre visibles | Antes de simular solo muestra las escalas; los símbolos aparecen con el resultado |
-| «% varado» y «Radio P90» como cifras grandes del paso 3 | Bajo «Ver detalle»; el resultado principal es la tabla de arribos |
-| Etiquetas Alta/Media/Baja en la lista de arribos | Bajo «Ver detalle»; en la tabla, el porcentaje con una barra |
-| Texto de ayuda bajo el horizonte y guía larga del paso 1 | Una línea; la explicación está en el recorrido guiado |
-| Mapa de calles (carreteras y rótulos de OSM) como fondo | Carta propia más limpia por defecto; calles y satélite, a elección |
-| Zona P90 en cuadros de 0.16° (17 km) que invadían tierra | Celdas de 0.04° recortadas con la costa |
-| Control de escala de Leaflet (solo km) | Barra doble km y MN dentro de la leyenda |
+| Decorative compass rose | Removed; a north arrow remains next to the scale |
+| «Mostrar oleaje» (show waves) switch in the header | Moved to the «Mapa y capas» panel, closed by default |
+| Legend with 4 symbols always visible | Before simulating it only shows the scales; the symbols appear with the result |
+| "% beached" and "P90 radius" as large figures in step 3 | Under «Ver detalle»; the main result is the arrivals table |
+| High/Medium/Low labels in the arrivals list | Under «Ver detalle»; in the table, the percentage with a bar |
+| Help text under the horizon and long guide in step 1 | One line; the explanation is in the guided tour |
+| Street map (OSM roads and labels) as the background | Our own cleaner chart by default; streets and satellite, by choice |
+| P90 zone in 0.16° (17 km) squares that invaded the land | 0.04° cells clipped to the coast |
+| Leaflet scale control (km only) | Double km and NM bar inside the legend |
 
-**Recorrido guiado.** Se abre solo la primera vez (se recuerda en `localStorage`) y siempre
-está disponible con el botón «Recorrido guiado». Oscurece la pantalla, ilumina el elemento
-del que habla y muestra una tarjeta con «Paso k de N» y los botones «Siguiente», «Atrás» y
-«Saltar». Teclas: Esc salta; → y Enter avanzan.
+**Guided tour.** It opens on its own the first time (remembered in `localStorage`) and is always
+available with the «Recorrido guiado» button. It darkens the screen, highlights the element it is
+talking about and shows a card with "step k of N" and the buttons «Siguiente» (next), «Atrás»
+(back) and «Saltar» (skip). Keys: Esc skips; → and Enter advance.
 
-Sus 14 pasos:
+Its first 14 steps (v0.5.2 adds a 15th, which points to the team button):
 
-1. bienvenida;
-2. los datos y el oleaje en movimiento, con la flecha de 1 m;
-3. la carta: costa del modelo, localidades y mapas base;
-4. fijar el punto: **espera a que el usuario haga clic en el mar**;
-5. el horizonte;
-6. γ y K_h;
-7. simular: **espera a que termine una simulación real frente a Cancún**;
-8. cómo leer el mapa: estelas, varadas, densidad y trayectoria;
-9. escalas y leyenda;
-10. la línea de tiempo: fechas, saltos, velocidad y rapidez;
-11. la tabla de arribos;
-12. exportar la imagen y el resumen;
-13. el historial;
-14. cierre.
+1. welcome;
+2. the data and the moving waves, with the 1 m arrow;
+3. the chart: the model's coast, towns and base maps;
+4. setting the point: **it waits for the user to click on the sea**;
+5. the horizon;
+6. γ and K_h;
+7. simulating: **it waits for a real simulation off Cancún to finish**;
+8. how to read the map: trails, beached particles, density and trajectory;
+9. scales and legend;
+10. the timeline: dates, jumps, playback speed and drift speed;
+11. the arrivals table;
+12. exporting the image and the summary;
+13. the history;
+14. closing.
 
-Tiene narración opcional en voz (Web Speech API, es-MX), apagada por defecto, con el botón
-«Voz».
+It has optional voice narration (Web Speech API, es-MX), off by default, with the «Voz» (voice)
+button.
 
-| En pausa, con el cursor sobre una partícula | Mapa base de satélite y panel «Mapa y capas» |
+| Paused, with the cursor over a particle | Satellite base map and «Mapa y capas» panel |
 |---|---|
-| ![Resultado con hover](docs/captura_resultado.png) | ![Satélite](docs/captura_satelite.png) |
+| ![Result with hover](docs/captura_resultado.png) | ![Satellite](docs/captura_satelite.png) |
 
-| Recorrido guiado | Datos inválidos (falta la hora +57) |
+| Guided tour | Invalid data (hour +57 is missing) |
 |---|---|
-| ![Recorrido guiado](docs/captura_recorrido.png) | ![Error de datos](docs/captura_error.png) |
+| ![Guided tour](docs/captura_recorrido.png) | ![Data error](docs/captura_error.png) |
 
-Resumen de una página, como se imprime: [`docs/captura_resumen.png`](docs/captura_resumen.png).
-Capturas en 1366×768 y 1920×1080 en [`docs/capturas/`](docs/capturas/).
+One-page summary, as printed: [`docs/captura_resumen.png`](docs/captura_resumen.png).
+Screenshots at 1366×768 and 1920×1080 in [`docs/capturas/`](docs/capturas/).
 
-## Ejemplo: 120 h frente a Cancún
+## Example: 120 h off Cancún
 
-Liberación en 21.120° N, 86.660° O (~8 km al este de la zona hotelera), con los valores por
-defecto (2 000 partículas, radio 5 km, γ = 1, K_h = 10 m²/s, semilla 2026):
+Release at 21.120° N, 86.660° W (~8 km east of the hotel zone), with the default values (2,000
+particles, 5 km radius, γ = 1, K_h = 10 m²/s, seed 2026):
 
-| Tramo de costa | Primer arribo | Arribo mediano | Llega | Recorre |
+| Stretch of coast | First arrival | Median arrival | Arrives | Travels |
 |---|---|---|---|---|
-| Cancún | hora 8 (jue 01 oct, 03:00 de Quintana Roo) | hora 34 | **91.7 % · Alta** | 12.2 km · 6.6 MN |
-| Isla Mujeres | hora 26 | hora 31 | 0.1 % · Muy baja | 10.2 km · 5.5 MN |
-| Costa Mujeres – Isla Blanca | hora 31 | hora 47 | 8.2 % · Baja | 17.2 km · 9.3 MN |
+| Cancún | hour 8 (Thu Oct 1, 03:00 in Quintana Roo) | hour 34 | **91.7 % · High** | 12.2 km · 6.6 NM |
+| Isla Mujeres | hour 26 | hour 31 | 0.1 % · Very low | 10.2 km · 5.5 NM |
+| Costa Mujeres – Isla Blanca | hour 31 | hour 47 | 8.2 % · Low | 17.2 km · 9.3 NM |
 
-| Otros resultados | Valor |
+| Other results | Value |
 |---|---|
-| Varado al final | **100 %**: de la hora 8 a la 70, mediana 35 |
-| Radio P90 | 5.4 km a las 24 h y 3.3 km a las 48 h; después no queda sargazo a flote |
-| Trayectoria central | 17.1 km (9.2 MN) hacia el ONO (298°) |
-| Rapidez del conglomerado | entre 0.03 y 0.26 nudos según la hora |
+| Beached at the end | **100 %**: from hour 8 to hour 70, median 35 |
+| P90 radius | 5.4 km at 24 h and 3.3 km at 48 h; after that no sargassum is left afloat |
+| Central trajectory | 17.1 km (9.2 NM) toward the WNW (298°) |
+| Cluster speed | between 0.03 and 0.26 knots depending on the hour |
 
-La ola viene del ESE frente a Cancún, así que la deriva de Stokes (~0.10 m/s) empuja el
-conglomerado hacia la costa. Sin viento ni corrientes (la Corriente de Yucatán supera 1 m/s
-hacia el norte), este resultado **no es un pronóstico operativo**.
+The wave comes from the ESE off Cancún, so the Stokes drift (~0.10 m/s) pushes the cluster toward
+the coast. Without wind or currents (the Yucatán Current exceeds 1 m/s toward the north), this
+result **is not an operational forecast**.
 
-## Cómo correrlo en local (Windows / PowerShell)
+## How to run it locally (Windows / PowerShell)
 
-Requisitos: Python 3.12 o superior (probado con 3.14.0) y Git. La carta propia no usa
-internet; los mapas base de satélite y de calles y las tipografías, sí.
+Requirements: Python 3.12 or higher (tested with 3.14.0) and Git. Our own chart does not use the
+internet; the satellite and street base maps and the fonts do.
 
 ```powershell
 git clone https://github.com/renecano/sargazo_prototipo.git
 cd sargazo_prototipo
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1            # si se bloquea: Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1            # if blocked: Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 python -m pip install -r requirements-dev.txt
-python main.py                          # abre http://localhost:8000 (lee data\semar\dirmarea.txt)
+python main.py                          # opens http://localhost:8000 (reads data\semar\dirmarea.txt)
 ```
 
-Opciones: `--puerto 8080`, `--host 0.0.0.0`, `--no-navegador`, `--datos <carpeta>` y
-`--simulaciones <carpeta>`.
+Options: `--puerto 8080` (port), `--host 0.0.0.0`, `--no-navegador` (no browser),
+`--datos <folder>` (data) and `--simulaciones <folder>` (simulations).
 
-Pruebas y utilidades:
+Tests and utilities:
 
 ```powershell
-python -m pytest                        # pruebas rápidas, sin red
-python -m pytest -m e2e                 # pruebas de interfaz con Playwright (usa Microsoft Edge)
-python scripts/capturar_pantalla.py     # capturas de docs/ en 1366×768 y 1920×1080
-python scripts/medir_rendimiento.py     # tiempos, memoria y fluidez de la interfaz → docs/rendimiento.md
-python scripts/construir_costa.py       # rehace la costa y las localidades desde OpenStreetMap (necesita internet y scipy)
-python scripts/generar_fixtures.py --destino tmp\fixture --completo   # dirmarea.txt de prueba
+python -m pytest                        # quick tests, no network
+python -m pytest -m e2e                 # interface tests with Playwright (uses Microsoft Edge)
+python scripts/capturar_pantalla.py     # screenshots for docs/ at 1366×768 and 1920×1080
+python scripts/medir_rendimiento.py     # times, memory and smoothness of the interface → docs/rendimiento.md
+python scripts/construir_costa.py       # rebuilds the coast and the towns from OpenStreetMap (needs internet and scipy)
+python scripts/generar_fixtures.py --destino tmp\fixture --completo   # test dirmarea.txt
 ```
 
-Validación contra el sargazo observado (descarga a `data/validacion/`, fuera de git; ~2 h la
-primera vez, minutos después con la caché):
+Validation against the observed sargassum (downloads to `data/validacion/`, outside git; ~2 h the
+first time, minutes afterwards with the cache):
 
 ```powershell
-copernicusmarine login                  # solo la primera vez; pide usuario y contraseña de Copernicus Marine
-python scripts/validar.py               # todo desde cero → docs/validacion/ y docs/validacion.md
-python scripts/validar.py --solo-reporte                    # rehace tablas y figuras desde la caché
-python scripts/generar_dirmarea.py --fecha 2026-10-01       # dirmarea.txt con ola real de una fecha
+copernicusmarine login                  # first time only; asks for the Copernicus Marine username and password
+python scripts/validar.py               # everything from scratch → docs/validacion/ and docs/validacion.md
+python scripts/validar.py --solo-reporte                    # rebuilds tables and figures from the cache
+python scripts/generar_dirmarea.py --fecha 2026-10-01       # dirmarea.txt with the real waves of a date
 ```
 
-## Despliegue
+## Deployment
 
-- **Vercel** (<https://pms-sargazo.vercel.app>), **v0.5.1**. Desde la v0.5.2 el proyecto
-  `pms-sargazo` **no despliega solo** (`git.deploymentEnabled.main: false`, por el límite del
-  plan); antes desplegaba `main` en cada push, y las demás ramas nunca crearon despliegues de
-  vista previa. Para volver a desplegar, poner `main` en `true` o usar `vercel deploy --prod`. La función (`api/index.py`) incluye `src/` (con la máscara de costa y las
-  localidades), `data/semar/dirmarea.txt` y `docs/validacion/`. En Vercel el historial vive
-  en `/tmp` (efímero) y la interfaz usa los endpoints síncronos. Qué sube cada despliegue y
-  cómo limpiar los viejos: [más abajo](#almacenamiento-en-vercel). **La demo es
-  pública**: cualquiera con la URL ve el oleaje. Si SEMAR no lo autoriza, hay que activar
-  Deployment Protection o retirar el archivo.
-- **Servidores propios**: el de entrega (<http://66.179.210.78:8000>), en la **v0.5.1** desde el
-  14/11/2026, y el alternativo (<http://74.208.218.146:3000>), en la **v0.5.2** desde el 16/12/2026
-  (el servidor se reinstaló el 04/12/2026; el 8443 ahora es de otro equipo y el proveedor filtra el 8010). El de entrega
-  se cae cuando el servidor completo se queda sin memoria (809 MB sin swap, compartidos con
-  otros servicios); el alternativo tiene más margen. Comparación medida, memoria de PMS y causa
-  de la falla del 13/11: [`docs/despliegue_vps.md`](docs/despliegue_vps.md), que también tiene la
-  guía para instalar, actualizar y revertir. Las simulaciones guardadas con el modelo 0.3.0 no
-  aparecen en el historial (usan otra costa); los archivos no se borran.
+- **Vercel** (<https://pms-sargazo.vercel.app>), **v0.5.1**. Since v0.5.2 the `pms-sargazo` project
+  **does not deploy on its own** (`git.deploymentEnabled.main: false`, because of the plan's
+  limit); before that it deployed `main` on every push, and the other branches never created
+  preview deployments. To deploy again, set `main` to `true` or use `vercel deploy --prod`. The
+  function (`api/index.py`) includes `src/` (with the coast mask and the towns),
+  `data/semar/dirmarea.txt` and `docs/validacion/`. On Vercel the history lives in `/tmp`
+  (ephemeral) and the interface uses the synchronous endpoints. What each deployment uploads and
+  how to clean up the old ones: [below](#storage-on-vercel). **The demo is public**: anyone with
+  the URL can see the waves. If SEMAR does not authorize it, Deployment Protection must be turned
+  on or the file removed.
+- **Own servers**: the delivery one (<http://66.179.210.78:8000>), on **v0.5.1** since 2026-11-14,
+  and the alternative one (<http://74.208.218.146:3000>), on **v0.5.2** since 2026-12-16 (the server
+  was reinstalled on 2026-12-04; 8443 now belongs to another team and the provider filters 8010). The
+  delivery one goes down when the whole server runs out of memory (809 MB without swap, shared with
+  other services); the alternative one has more headroom. Measured comparison, PMS memory and the
+  cause of the Nov 13 failure: [`docs/despliegue_vps.md`](docs/despliegue_vps.md), which also has the
+  guide to install, update and roll back. Simulations saved with model 0.3.0 do not appear in the
+  history (they use another coast); the files are not deleted.
 
-### Almacenamiento en Vercel
+### Storage on Vercel
 
-El plan Hobby da 10 GB de *Deployment Storage*. Según la
-[documentación de Vercel](https://vercel.com/docs/deployment-storage), ahí cuentan la salida de
-construcción y los archivos estáticos de **cada despliegue que se conserva**; los paquetes de
-las funciones se miden aparte (*Functions Storage*). Un despliegue deja de contar cuando se
-borra, pero la cifra de la página *Usage* es una ventana de 30 días con los máximos diarios ya
-registrados, así que tarda en bajar. Lo que se hizo el 11/11/2026 para que PMS no la llene:
+The Hobby plan gives 10 GB of *Deployment Storage*. According to
+[Vercel's documentation](https://vercel.com/docs/deployment-storage), it counts the build output
+and the static files of **every deployment that is kept**; the function bundles are measured
+separately (*Functions Storage*). A deployment stops counting when it is deleted, but the figure on
+the *Usage* page is a 30-day window with the daily maximums already recorded, so it takes a while to
+drop. What was done on 2026-11-11 so that PMS does not fill it:
 
-| Por despliegue de PMS | Antes | Ahora |
+| Per PMS deployment | Before | Now |
 |---|---|---|
-| Archivos estáticos publicados | 10.46 MB en 77 archivos | 150 bytes en 1 archivo |
-| Función `api/index` (paquete en Vercel) | 33.29 MB | sin cambio (ver la fila siguiente) |
-| Función sin comprimir, construida en local | 80.16 MB | 80.13 MB |
-| Despliegues conservados | 13 (12 de producción y 1 de vista previa) | 2 (producción vigente y la anterior) |
+| Published static files | 10.46 MB in 77 files | 150 bytes in 1 file |
+| `api/index` function (bundle on Vercel) | 33.29 MB | no change (see the next row) |
+| Uncompressed function, built locally | 80.16 MB | 80.13 MB |
+| Deployments kept | 13 (12 production and 1 preview) | 2 (current production and the previous one) |
 
-- **Copias estáticas.** Vercel publicaba como archivos estáticos todo lo que subía del
-  repositorio, además de empaquetarlo en la función: `dirmarea.txt`, el código y la página de
-  validación estaban dos veces, y cualquiera podía bajar `/data/semar/dirmarea.txt` o
-  `/requirements.txt` directo. La carpeta `public/` (vacía a propósito) hace que solo se
-  publique esa carpeta; todo lo demás lo sirve la función, igual que antes.
-- **Lista blanca.** `.vercelignore` ya no enumera lo que sobra: ignora todo y solo deja pasar
-  `api/`, `src/`, `public/`, `requirements.txt`, `.python-version`, `vercel.json`,
-  `data/semar/dirmarea.txt` y `docs/validacion/`. Pruebas, capturas, documentación, el código y
-  los datos crudos de la validación, cachés y scripts no suben, tampoco los que se agreguen
-  después. `tests/test_despliegue.py` lo comprueba y falla si el proyecto pasa de 12 MB.
-- **La función no se pudo reducir.** De sus 80 MB sin comprimir, 52 son `numpy` y 10 son del
-  proyecto (5.1 de `dirmarea.txt` y 4.7 de las figuras y tablas de `/validacion`).
-- **Solo `main` desplegaba** (`git.deploymentEnabled` en `vercel.json`): una rama o un pull
-  request no crea un despliegue de vista previa. Las pruebas de la rama corren en el CI. Desde la
-  v0.5.2 tampoco `main` despliega por su cuenta (ver arriba).
-- **Retención.** Vercel permite fijarla en todos los planes, pero solo desde el panel:
-  *Project → Settings → Build and Deployment → Deployment Retention Policy*. El proyecto tiene
-  el valor por defecto de Hobby (30 días en todos los estados). Pase lo que pase, Vercel
-  conserva el despliegue con el alias de producción y los 3 últimos de producción.
+- **Static copies.** Vercel published as static files everything it uploaded from the repository, in
+  addition to bundling it in the function: `dirmarea.txt`, the code and the validation page were
+  there twice, and anyone could download `/data/semar/dirmarea.txt` or `/requirements.txt`
+  directly. The `public/` folder (empty on purpose) makes only that folder be published; everything
+  else is served by the function, as before.
+- **Allowlist.** `.vercelignore` no longer lists what is superfluous: it ignores everything and only
+  lets through `api/`, `src/`, `public/`, `requirements.txt`, `.python-version`, `vercel.json`,
+  `data/semar/dirmarea.txt` and `docs/validacion/`. Tests, screenshots, documentation, the
+  validation's code and raw data, caches and scripts are not uploaded, and neither is anything added
+  later. `tests/test_despliegue.py` checks it and fails if the project exceeds 12 MB.
+- **The function could not be reduced.** Of its 80 MB uncompressed, 52 are `numpy` and 10 are the
+  project's (5.1 from `dirmarea.txt` and 4.7 from the figures and tables of `/validacion`).
+- **Only `main` deployed** (`git.deploymentEnabled` in `vercel.json`): a branch or a pull request
+  does not create a preview deployment. The branch's tests run in CI. Since v0.5.2 `main` does not
+  deploy on its own either (see above).
+- **Retention.** Vercel allows setting it on all plans, but only from the dashboard:
+  *Project → Settings → Build and Deployment → Deployment Retention Policy*. The project has the
+  Hobby default (30 days in all states). Whatever happens, Vercel keeps the deployment with the
+  production alias and the last 3 production ones.
 
-**Medir** qué sube un despliegue, sin crear ninguno:
+**Measure** what a deployment uploads, without creating one:
 
 ```powershell
 vercel pull --yes --environment=production
 vercel build --prod --yes
-python scripts/tamano_despliegue.py        # lee .vercel/output
-vercel inspect https://pms-sargazo.vercel.app   # tamaño de la función ya desplegada
+python scripts/tamano_despliegue.py        # reads .vercel/output
+vercel inspect https://pms-sargazo.vercel.app   # size of the function already deployed
 ```
 
-`vercel build` en local no aplica `.vercelignore`; para una medida fiel hay que construir en
-una copia que solo tenga los archivos que suben.
+`vercel build` locally does not apply `.vercelignore`; for a faithful measurement you have to build
+in a copy that only has the files that are uploaded.
 
-**Limpiar** despliegues viejos, conservando siempre el de producción vigente y el anterior
-(para poder revertir con `vercel rollback`):
+**Clean up** old deployments, always keeping the current production one and the previous one (so you
+can roll back with `vercel rollback`):
 
 ```powershell
-vercel ls pms-sargazo                 # del más nuevo al más viejo
-vercel alias ls                       # a qué despliegue apunta cada dominio
-vercel rm <url-o-id-del-despliegue> --yes   # uno por uno; nunca los dos primeros de producción
+vercel ls pms-sargazo                 # newest to oldest
+vercel alias ls                       # which deployment each domain points to
+vercel rm <deployment-url-or-id> --yes   # one by one; never the first two production ones
 ```
 
-Un despliegue borrado se puede restaurar unos días desde *Settings → Security → Recently
-Deleted Deployments*.
+A deleted deployment can be restored for a few days from *Settings → Security → Recently Deleted
+Deployments*.
 
 ## API
 
-| Método y ruta | Uso |
+| Method and path | Use |
 |---|---|
-| `GET /api/salud` | Estado, versiones, si hay datos y si hay trabajos en segundo plano |
-| `GET /api/validacion` · `POST /api/validacion` | Validación síncrona (con caché) o en segundo plano con progreso |
-| `GET /api/campos` | Dirección y altura de ola por bloque tal como las usa el modelo (con la franja costera extendida), para el oleaje y el hover |
-| `GET /api/ola?lon&lat&hora` | Ola y deriva de Stokes interpoladas por el modelo en un punto y una hora, y si el punto es tierra |
-| `GET /api/costa` | Malla de la máscara, tramos de costa con sus límites y fuentes |
-| `GET /api/costa/tierra.bin` · `/api/costa/contexto.bin` | La máscara de tierra del modelo (1 bit por celda de 0.001°) y la de contexto fuera del dominio |
-| `GET /api/localidades` | Localidades, islas, cabos y puertos de OpenStreetMap, con su id |
-| `POST /api/simulaciones` | Simula (lat, lon, radio_km, particulas, gamma, kh_m2s, horizonte_h, semilla), guarda y devuelve el registro |
-| `POST /api/trabajos/simulacion` · `GET /api/trabajos/{id}` | Igual, en segundo plano, con progreso por hora |
-| `GET /api/simulaciones` · `GET /api/simulaciones/{id}` | Historial y registro completo |
+| `GET /api/salud` | Status, versions, whether there is data and whether there are background jobs |
+| `GET /api/validacion` · `POST /api/validacion` | Synchronous validation (cached) or in the background with progress |
+| `GET /api/campos` | Wave direction and height per block as the model uses them (with the extended coastal strip), for the waves and the hover |
+| `GET /api/ola?lon&lat&hora` | Wave and Stokes drift interpolated by the model at a point and an hour, and whether the point is land |
+| `GET /api/costa` | Grid of the mask, stretches of coast with their limits and sources |
+| `GET /api/costa/tierra.bin` · `/api/costa/contexto.bin` | The model's land mask (1 bit per 0.001° cell) and the context one outside the domain |
+| `GET /api/localidades` | Towns, islands, capes and ports from OpenStreetMap, with their id |
+| `POST /api/simulaciones` | Simulates (lat, lon, radio_km, particulas, gamma, kh_m2s, horizonte_h, semilla), saves and returns the record |
+| `POST /api/trabajos/simulacion` · `GET /api/trabajos/{id}` | The same, in the background, with progress by hour |
+| `GET /api/simulaciones` · `GET /api/simulaciones/{id}` | History and full record |
 
-Los errores llegan como `{"detail": {"causa", "accion", "archivo"}}`:
+Errors arrive as `{"detail": {"causa", "accion", "archivo"}}` (cause, action, file):
 
-- 409: datos no válidos;
-- 422: parámetros fuera de rango o punto en tierra;
-- 404: id inexistente.
+- 409: invalid data;
+- 422: parameters out of range or point on land;
+- 404: nonexistent id.
 
-Documentación interactiva en `/docs`.
+Interactive documentation at `/docs`.
 
-## Mapa del repositorio
+## Repository map
 
 ```
 sargazo_prototipo/
 ├── main.py                       python main.py → http://localhost:8000
-├── api/index.py · vercel.json    Función sin servidor para Vercel (`public/` y `.vercelignore`: qué sube)
-├── data/semar/                   dirmarea.txt de SEMAR (autorización de difusión por confirmar) y su README
-├── data/simulations/             Simulaciones guardadas (JSON)
+├── api/index.py · vercel.json    Serverless function for Vercel (`public/` and `.vercelignore`: what is uploaded)
+├── data/semar/                   SEMAR's dirmarea.txt (distribution authorization to be confirmed) and its README
+├── data/simulations/             Saved simulations (JSON)
 ├── src/
-│   ├── config.py                 Dominio, malla, archivo, γ, K_h y supuesto del período
-│   ├── ingestion/                lector.py (formato SEMAR, relleno, malla) · validador.py
-│   ├── model/                    campos (deriva de Stokes e interpolación) · simulacion · costa · metricas · conversiones
-│   │   └── datos/                costa.npz (máscara de 0.001°) · costa.json (procedencia) · localidades.json
+│   ├── config.py                 Domain, grid, file, γ, K_h and period assumption
+│   ├── ingestion/                lector.py (SEMAR format, fill, grid) · validador.py
+│   ├── model/                    campos (Stokes drift and interpolation) · simulacion · costa · metricas · conversiones
+│   │   └── datos/                costa.npz (0.001° mask) · costa.json (provenance) · localidades.json
 │   ├── api/                      app.py · servicios.py · almacen.py
 │   └── view/                     index.html · css/carta.css · js/ (main, capas, oleaje, datos, paneles, exportar, recorrido…)
-├── validacion/                   Validación contra satélite: afai · inventario · casos · dirmarea · openmeteo · campos ·
+├── validacion/                   Validation against satellite: afai · inventario · casos · dirmarea · openmeteo · campos ·
 │                                 experimentos · metricas · ejecutar · reporte · documento
-├── data/validacion/              Caché de descargas de la validación (fuera de git y de Vercel)
-├── data/costa/                   Caché de construir_costa.py (fuera de git y de Vercel)
+├── data/validacion/              Cache of validation downloads (outside git and Vercel)
+├── data/costa/                   Cache of construir_costa.py (outside git and Vercel)
 ├── scripts/                      construir_costa.py · validar.py · generar_dirmarea.py · generar_fixtures.py ·
 │                                 capturar_pantalla.py · medir_rendimiento.py
-├── tests/                        Pruebas rápidas + tests/fixtures (recorte de ERDDAP) + tests/e2e/ (Playwright)
-├── docs/                         demo_semar.md (guion de 3 minutos) · manual_pruebas.md · validacion.md ·
-│                                 validacion/ · fuentes_validacion.md · capturas, rendimiento y guía del VPS
-└── .github/workflows/ci.yml      CI: Windows y Ubuntu, Python 3.12 y 3.14, + e2e
+├── tests/                        Quick tests + tests/fixtures (ERDDAP excerpt) + tests/e2e/ (Playwright)
+├── docs/                         demo_semar.md (3-minute script) · manual_pruebas.md · validacion.md ·
+│                                 validacion/ · fuentes_validacion.md · screenshots, performance and VPS guide
+└── .github/workflows/ci.yml      CI: Windows and Ubuntu, Python 3.12 and 3.14, + e2e
 ```
 
-## Pruebas y rendimiento
+## Tests and performance
 
-**242 pruebas rápidas** (`python -m pytest`, sin red) y **38 de interfaz** (`python -m pytest -m e2e`),
-en verde en local y en el CI de GitHub Actions (Windows y Ubuntu, Python 3.12 y 3.14, más e2e):
-[corrida en verde del PR #3](https://github.com/renecano/sargazo_prototipo/actions/runs/43125763107), con las 38 de interfaz.
-Para revisar a mano cada observación de SEMAR: [`docs/manual_pruebas.md`](docs/manual_pruebas.md).
+**242 quick tests** (`python -m pytest`, no network) and **38 interface tests** (`python -m pytest -m e2e`),
+green locally and in GitHub Actions CI (Windows and Ubuntu, Python 3.12 and 3.14, plus e2e):
+[green run of PR #3](https://github.com/renecano/sargazo_prototipo/actions/runs/43125763107), with the 38 interface ones.
+To review each of SEMAR's observations by hand: [`docs/manual_pruebas.md`](docs/manual_pruebas.md).
 
-| Archivo | Qué comprueba |
+| File | What it checks |
 |---|---|
-| `tests/test_lector.py` | Fechas `DDMMMAAAA HH [h]` (incluidas ilegibles), 41 bloques, relleno → NaN, filas defectuosas, malla de norte a sur |
-| `tests/test_validador.py` | Fixture válido; bloques idénticos solo cuando lo son; cobertura del dominio; falta del archivo, fecha ilegible, columna ausente, hora faltante o desordenada, altura y dirección fuera de rango, relleno inconsistente, malla no rectangular o fuera del recuadro, máscara vs costa, otros archivos; archivo real |
-| `tests/test_modelo.py` | Deriva de Stokes contra la fórmula y contra el desplazamiento analítico con K_h = 0 (en la dirección correcta, con cos(lat)), γ, reproducibilidad, dispersión √(2·K_h·t) ± 5 %, interpolación entre bloques y por seno/coseno, nodos de tierra ignorados, ninguna partícula sobre tierra, salida de dominio, métricas |
-| `tests/test_costa.py` | La máscara es la de su procedencia y cubre el dominio; mar que la costa anterior marcaba como tierra (Bahía de Mujeres, Ascensión, Chetumal, Yalahau); islas (Cozumel, Isla Mujeres, Holbox, Chinchorro, Alacranes); área de tierra contra GSHHG; tramos de las islas sin costa del continente; el caso de SEMAR vara a menos de 150 m de la costa y nunca sobre tierra; Isla Mujeres y Cozumel reciben arribos propios; mar abierto no vara; ninguna partícula salta una franja de 150 m; la recta entre horas no cruza tierra; el redondeo de 22 m no mete posiciones a tierra; localidades con id de OSM |
-| `tests/test_interpolacion.py` | Bilineal exacta en un campo lineal; valor del nodo sin desfase; continuidad; borde; seno y coseno; direcciones opuestas; nodos sin dato; franja costera de 2 nodos; rampa temporal, bloques irregulares y extremos; RK2 contra dos soluciones exactas y contra la integral con un campo real |
-| `tests/test_api.py` | 200 y guardado con huella; reproducibilidad; trabajos con progreso; 409, 422 y 404; sin datos; la máscara que recibe la interfaz es la del modelo; localidades; `/api/ola` igual al modelo; tabla de arribos y rapidez del conglomerado; el historial solo lista el modelo actual; página `/validacion` y sus figuras; los avisos de validación quedan en la API y en el registro del servidor |
-| `tests/test_validacion.py` | Lector de ERDDAP con un recorte real (`tests/fixtures`); detección (franja, nubes y su borde, umbral adaptativo, regiones y franja de la costura); `generar_dirmarea` con formato idéntico al de SEMAR y aceptado por el validador y el modelo; Open-Meteo sin red (unidades, caché, cuota); campos encadenados y convenciones de corriente y viento; FSS analítico (1, 0, 2/3, 1 − d/n); MCC recupera desplazamientos sintéticos (también con nubes); Liu-Weisberg, bootstrap y contingencia; persistencia da FSS = 1 si nada se mueve; siembra; integrador del producto; selección de casos reproducible y sin traslape; veredicto contra E0 |
-| `tests/test_paleta.py` | La paleta del sargazo contra la tierra y el mar medidos de cada mapa base: partículas ≥ 3:1, borde y halo ≥ 4.5:1, ΔE ≥ 40 con visión normal y con los tres daltonismos simulados; varado distinto de flotante; `docs/contraste.md` y el bloque del README coinciden con la paleta |
-| `tests/test_despliegue.py` | `.vercelignore` deja subir a Vercel todo lo que la app usa (código, máscara, `dirmarea.txt`, página de validación con sus figuras y tablas) y nada de desarrollo; el proyecto no pasa de 12 MB; solo `main` despliega y no se publican copias estáticas |
-| `tests/e2e/test_interfaz.py` | La carta dibuja la costa del modelo y no pide teselas; navegador y modelo dan el mismo tierra/mar; ninguna partícula sobre tierra en 480 cuadros; radio inicial y barra de km y MN a escala en tres zooms; oleaje animado con largo y rapidez proporcionales a la altura, fijo, apagado y con movimiento reducido; con bloques distintos la ola del navegador coincide con la del modelo; animación continua y pausa; estelas; rapidez del conglomerado y de una partícula; línea de tiempo (fechas, marcas, saltos, velocidad); densidad con unidades y sin pintar tierra; localidades sin encimarse según el zoom; mapas base y atribuciones; tabla de arribos y clic en un tramo; imagen PNG y resumen de una página en PDF; recorrido de 14 pasos; historial; errores; sin datos; `/validacion` desde «Acerca del modelo»; sin `?tecnico=1` ningún texto de desarrollo en toda la interfaz, el recorrido y el resumen, y con `?tecnico=1` los avisos, la huella y los límites |
+| `tests/test_lector.py` | `DDMMMAAAA HH [h]` dates (including unreadable ones), 41 blocks, fill → NaN, defective rows, north-to-south grid |
+| `tests/test_validador.py` | Valid fixture; identical blocks only when they are; coverage of the domain; missing file, unreadable date, absent column, missing or out-of-order hour, height and direction out of range, inconsistent fill, grid not rectangular or outside the box, mask vs. coast, other files; real file |
+| `tests/test_modelo.py` | Stokes drift against the formula and against the analytical displacement with K_h = 0 (in the right direction, with cos(lat)), γ, reproducibility, dispersion √(2·K_h·t) ± 5 %, interpolation between blocks and by sine/cosine, land nodes ignored, no particle over land, leaving the domain, metrics |
+| `tests/test_costa.py` | The mask matches its provenance and covers the domain; sea that the previous coast marked as land (Bahía de Mujeres, Ascensión, Chetumal, Yalahau); islands (Cozumel, Isla Mujeres, Holbox, Chinchorro, Alacranes); land area against GSHHG; island stretches without mainland coast; SEMAR's case beaches within 150 m of the coast and never over land; Isla Mujeres and Cozumel receive their own arrivals; open sea does not beach; no particle jumps a 150 m strip; the line between hours does not cross land; the 22 m rounding does not put positions on land; towns with an OSM id |
+| `tests/test_interpolacion.py` | Exact bilinear in a linear field; node value without offset; continuity; edge; sine and cosine; opposite directions; nodes without data; 2-node coastal strip; temporal ramp, irregular blocks and extremes; RK2 against two exact solutions and against the integral with a real field |
+| `tests/test_api.py` | 200 and saving with a fingerprint; reproducibility; jobs with progress; 409, 422 and 404; no data; the mask the interface receives is the model's; towns; `/api/ola` equal to the model; arrivals table and cluster speed; the history only lists the current model; `/validacion` page and its figures; validation warnings stay in the API and the server log |
+| `tests/test_validacion.py` | ERDDAP reader with a real excerpt (`tests/fixtures`); detection (strip, clouds and their edge, adaptive threshold, regions and seam strip); `generar_dirmarea` with a format identical to SEMAR's and accepted by the validator and the model; Open-Meteo without network (units, cache, quota); chained fields and current and wind conventions; analytical FSS (1, 0, 2/3, 1 − d/n); MCC recovers synthetic displacements (also with clouds); Liu-Weisberg, bootstrap and contingency; persistence gives FSS = 1 if nothing moves; seeding; the product's integrator; reproducible case selection without overlap; verdict against E0 |
+| `tests/test_paleta.py` | The sargassum palette against the measured land and sea of each base map: particles ≥ 3:1, border and halo ≥ 4.5:1, ΔE ≥ 40 with normal vision and with the three simulated color blindness types; beached distinct from floating; `docs/contraste.md` and the README block match the palette |
+| `tests/test_despliegue.py` | `.vercelignore` lets everything the app uses be uploaded to Vercel (code, mask, `dirmarea.txt`, validation page with its figures and tables) and nothing from development; the project does not exceed 12 MB; only `main` deploys and no static copies are published |
+| `tests/e2e/test_interfaz.py` | The chart draws the model's coast and requests no tiles; browser and model give the same land/sea; no particle over land in 480 frames; initial radius and km and NM bar to scale at three zooms; animated waves with length and speed proportional to the height, frozen, off and with reduced motion; with different blocks the browser's wave matches the model's; continuous animation and pause; trails; speed of the cluster and of a particle; timeline (dates, marks, jumps, speed); density with units and without painting land; towns without overlapping according to the zoom; base maps and attributions; arrivals table and click on a stretch; PNG image and one-page PDF summary; 14-step tour; history; errors; no data; `/validacion` from «Acerca del modelo»; without `?tecnico=1` no development text anywhere in the interface, the tour and the summary, and with `?tecnico=1` the warnings, the fingerprint and the limits |
 
-**Rendimiento en local** (Windows 11, 8 GB de RAM; detalle en [`docs/rendimiento.md`](docs/rendimiento.md)):
+**Local performance** (Windows 11, 8 GB of RAM; details in [`docs/rendimiento.md`](docs/rendimiento.md)):
 
-| Operación | Tiempo |
+| Operation | Time |
 |---|---|
-| Validar `dirmarea.txt` | 0.30 s |
-| Cargar la máscara de costa | 0.01 s (6.2 MB en memoria) |
-| 2 000 partículas × 120 h frente a Cancún | 0.21 s |
-| 2 000 partículas × 120 h en mar abierto | 0.53 s |
-| 5 000 partículas × 120 h en mar abierto | 0.96 s |
-| Registro JSON (2 000 partículas) | 1.3 MB |
-| Abrir la página hasta «Listo» | ~2 s, 0.25 MB transferidos |
+| Validating `dirmarea.txt` | 0.30 s |
+| Loading the coast mask | 0.01 s (6.2 MB in memory) |
+| 2,000 particles × 120 h off Cancún | 0.21 s |
+| 2,000 particles × 120 h in open sea | 0.53 s |
+| 5,000 particles × 120 h in open sea | 0.96 s |
+| JSON record (2,000 particles) | 1.3 MB |
+| Opening the page until it is ready | ~2 s, 0.25 MB transferred |
 
-En la v0.4.0 esas tres simulaciones tardaban 0.13, 0.33 y 0.62 s; ahora cuestan más porque la costa se revisa cada ~50 m.
+In v0.4.0 those three simulations took 0.13, 0.33 and 0.62 s; they now cost more because the coast is checked every ~50 m.
 
-**Fluidez de la interfaz** (navegador sin interfaz gráfica ni tarjeta de video, 1366×768, todo
-encendido; el freno de procesador de Chromium simula un equipo más modesto):
+**Smoothness of the interface** (headless browser without a graphics card, 1366×768, everything on;
+Chromium's CPU throttling simulates a more modest computer):
 
-| Caso | Velocidad real | Procesador frenado 4× | Frenado 6× |
+| Case | Real speed | CPU throttled 4× | Throttled 6× |
 |---|---|---|---|
-| 2 000 partículas (valor por defecto) | 31 cuadros/s | 23 cuadros/s | 15 cuadros/s |
-| 5 000 partículas (máximo) | 17 cuadros/s | 12 cuadros/s | 8 cuadros/s |
+| 2,000 particles (default) | 31 frames/s | 23 frames/s | 15 frames/s |
+| 5,000 particles (maximum) | 17 frames/s | 12 frames/s | 8 frames/s |
 
-Las estelas bajan de detalle solas cuando el equipo no alcanza y el oleaje animado se limita a
-30 cuadros por segundo. Son un piso: un navegador normal, con tarjeta de video, va más rápido.
-**En Vercel (v0.5.0)**, medido desde Windows el 09/11/2026 (incluye la red; dos peticiones por ruta):
+The trails lower their detail on their own when the computer cannot keep up, and the animated waves
+are limited to 30 frames per second. These are a floor: a normal browser, with a graphics card, is
+faster.
 
-| Operación | Tiempo |
+**On Vercel (v0.5.0)**, measured from Windows on 2026-11-09 (includes the network; two requests per route):
+
+| Operation | Time |
 |---|---|
 | `/api/salud` | 0.28–0.36 s |
-| Validación (en caché) | 0.29–0.32 s |
-| Campos de oleaje | 0.33–0.42 s |
-| Máscara de costa (72 KB comprimida, idéntica byte a byte a la del repositorio) | 0.29–0.40 s |
-| Simulación de 120 h frente a Cancún (2 000 partículas, registro de 1.3 MB) | 1.1 s |
-| La app queda «lista» en el navegador (carta, costa, localidades y oleaje) | 2.2–3.5 s |
+| Validation (cached) | 0.29–0.32 s |
+| Wave fields | 0.33–0.42 s |
+| Coast mask (72 KB compressed, byte-for-byte identical to the repository's) | 0.29–0.40 s |
+| 120 h simulation off Cancún (2,000 particles, 1.3 MB record) | 1.1 s |
+| The app is ready in the browser (chart, coast, towns and waves) | 2.2–3.5 s |
 
-Las pruebas de interfaz corren también contra el despliegue
-(`python -m pytest -m e2e --url-base https://pms-sargazo.vercel.app`): el 09/11/2026 pasaron 32 y
-se omitieron 3, que necesitan levantar un servidor con datos propios.
+The interface tests also run against the deployment
+(`python -m pytest -m e2e --url-base https://pms-sargazo.vercel.app`): on 2026-11-09, 32 passed and 3
+were skipped, which need to start a server with their own data.
 
-**Arranque en frío.** No se pudo forzar uno limpio en Vercel, porque la instancia de producción
-ya estaba caliente tras cada despliegue (`/api/salud` respondió en 0.36 s en la primera
-petición de la v0.5.0). Con el mismo punto de entrada (`api/index.py`) medido en local con la
-v0.4.0 costaba ~1.0–1.1 s: 0.75 s de importar la app y 0.30 s de la primera validación; la
-v0.5.0 suma la carga de la máscara de costa (0.01 s). Está muy lejos del límite de 60 s
-de la función, así que no fue necesario optimizar la lectura del archivo.
+**Cold start.** A clean one could not be forced on Vercel, because the production instance was
+already warm after each deployment (`/api/salud` responded in 0.36 s on the first request of
+v0.5.0). With the same entry point (`api/index.py`) measured locally with v0.4.0 it cost ~1.0–1.1 s:
+0.75 s to import the app and 0.30 s for the first validation; v0.5.0 adds loading the coast mask
+(0.01 s). It is very far from the function's 60 s limit, so there was no need to optimize reading the
+file.
 
-## Límites honestos
+## Honest limits
 
-- **El modelo no le gana a suponer que el sargazo no se mueve.** En la validación de la v0.5.0
-  (casos de evaluación 2025–2026, FSS a 25 km) la diferencia contra la persistencia no es
-  distinguible de cero en ningún horizonte; la calibración eligió el mínimo movimiento de la
-  rejilla (γ = 0). Hoy PMS no aporta información sobre hacia dónde se mueve el sargazo más allá
-  de dónde ya está. Tabla y reporte: [arriba](#el-modelo-se-mueve-como-el-sargazo-real) y
+- **The model does not beat assuming that the sargassum does not move.** In the v0.5.0 validation
+  (2025–2026 evaluation cases, FSS at 25 km) the difference against persistence is not
+  distinguishable from zero at any horizon; the calibration chose the minimum movement of the grid
+  (γ = 0). Today PMS provides no information about where the sargassum moves beyond where it already
+  is. Table and report: [above](#does-the-model-move-like-real-sargassum) and
   [`docs/validacion.md`](docs/validacion.md).
-- **Agregar corrientes, tal como se probó, empeora.** La corriente SMOC (con y sin viento) se
-  acerca a la rapidez y la dirección del desplazamiento observado con el MCC, pero el FSS cae frente a la persistencia a +5 y
-  +7 días y una parte de las partículas sale del recuadro con la Corriente de Yucatán. No basta
-  con sumar la corriente: falta entender por qué la posición predicha se aleja de la observada.
-- **La «verdad» satelital es ruidosa.** El AFAI de AOML tiene ruido del orden del umbral de la
-  literatura, dos regiones de procesamiento con una costura y muchas nubes: se corrigió con un
-  umbral adaptado al ruido, el fondo por región y máscaras, pero un FSS «útil» (~0.5) no lo
-  alcanza ni la persistencia.
-- **Datos de muestra**: los 41 bloques de `dirmarea.txt` de SEMAR son idénticos (el oleaje no
-  cambia en 120 h). Comparado con la ola de viento real de ese día, su altura queda alta y la
-  diferencia crece con las horas (ver el caso del 01/10/2026 en el reporte).
-- **Período de ola supuesto** (T = 4.0·√H): contra el producto de oleaje de Copernicus el
-  supuesto quedó cerca del período real de la ola de viento y la deriva de Stokes de la fórmula
-  cerca de la del espectro completo (ver «Período y deriva de Stokes» en el reporte), así que no
-  es la causa principal del desempeño.
-- **Costa de ~100 m, oleaje de ~17 km.** La costa ya es la del mapa, pero la ola sigue viniendo
-  de una malla de 0.16°: junto a la costa se usa la del nodo de mar más cercano (hasta 2 nodos),
-  sin refracción, rompiente ni abrigo de bahías. La máscara no resuelve canales de menos de
-  ~200 m y las lagunas que solo comunican por ahí cuentan como tierra.
-- **La tabla de arribos hereda todo lo anterior.** El «primer arribo» es la primera de las
-  partículas simuladas que toca la costa: depende del número de partículas y de la semilla. Los
-  tramos son una convención de PMS, no una división oficial.
-- **La rapidez de cada partícula incluye la dispersión aleatoria**, que con K_h = 10 m²/s es del
-  mismo orden que la deriva: sirve para ver que el movimiento no es uniforme, no como medida de
-  la corriente.
-- **Dominio limitado** al recuadro de Yucatán y liberación única en t = 0.
-- **Infraestructura mínima**: JSON en disco, sin usuarios ni autenticación. La demo de Vercel
-  es pública y su historial es efímero.
+- **Adding currents, as tested, makes it worse.** The SMOC current (with and without wind) comes close
+  to the speed and direction of the displacement observed with MCC, but the FSS falls against
+  persistence at +5 and +7 days and part of the particles leave the box with the Yucatán Current.
+  Adding the current is not enough: we still need to understand why the predicted position drifts
+  away from the observed one.
+- **The satellite "truth" is noisy.** AOML's AFAI has noise on the order of the literature's
+  threshold, two processing regions with a seam and many clouds: this was corrected with a threshold
+  adapted to the noise, a per-region background and masks, but not even persistence reaches a
+  "useful" FSS (~0.5).
+- **Sample data**: the 41 blocks of SEMAR's `dirmarea.txt` are identical (the waves do not change in
+  120 h). Compared with the real wind waves of that day, their height is high and the difference grows
+  with the hours (see the 2026-10-01 case in the report).
+- **Assumed wave period** (T = 4.0·√H): against the Copernicus wave product, the assumption was close
+  to the real wind wave period, and the formula's Stokes drift close to that of the full spectrum (see
+  «Período y deriva de Stokes» in the report), so it is not the main cause of the performance.
+- **~100 m coast, ~17 km waves.** The coast is now the map's, but the wave still comes from a 0.16°
+  grid: next to the coast, that of the nearest sea node is used (up to 2 nodes), without refraction,
+  breaking or sheltering by bays. The mask does not resolve channels of less than ~200 m, and lagoons
+  that only connect through them count as land.
+- **The arrivals table inherits all of the above.** The "first arrival" is the first of the simulated
+  particles to touch the coast: it depends on the number of particles and on the seed. The stretches
+  are a PMS convention, not an official division.
+- **Each particle's speed includes the random dispersion**, which with K_h = 10 m²/s is of the same
+  order as the drift: it serves to show that the movement is not uniform, not as a measurement of the
+  current.
+- **Domain limited** to the Yucatán box and a single release at t = 0.
+- **Minimal infrastructure**: JSON on disk, no users or authentication. The Vercel demo is public and
+  its history is ephemeral.
 
-## Siguiente paso
+## Next steps
 
-1. **No usar PMS para decidir** hasta que una versión le gane a la persistencia con casos de
-   evaluación; presentarlo como prototipo validado *negativamente*, con su evidencia.
-2. **Diagnosticar por qué la corriente empeora**: comparar por caso el desplazamiento MCC con la
-   corriente SMOC en el mismo punto, revisar la Corriente de Yucatán y el borde del recuadro
-   (ampliar el dominio para no perder partículas), y probar la corriente euleriana sola.
-3. **Mejorar la verdad**: segunda opinión con la detección Sentinel-3 OLCI (Debue et al., 2026)
-   cuando su servidor responda, y más casos (temporadas con menos nube, criterios por zona).
-4. **Calibrar con más libertad** solo con casos de calibración: factor de la corriente, del
-   viento y de la ola a la vez, y volver a evaluar en casos nuevos.
+1. **Do not use PMS to make decisions** until a version beats persistence with evaluation cases;
+   present it as a *negatively* validated prototype, with its evidence.
+2. **Diagnose why the current makes it worse**: compare, case by case, the MCC displacement with the
+   SMOC current at the same point, review the Yucatán Current and the edge of the box (enlarge the
+   domain so as not to lose particles), and try the Eulerian current alone.
+3. **Improve the truth**: a second opinion with Sentinel-3 OLCI detection (Debue et al., 2026) when
+   its server responds, and more cases (seasons with less cloud, criteria by area).
+4. **Calibrate with more freedom** using only calibration cases: the current, wind and wave factors at
+   once, and evaluate again on new cases.
 
-## Preguntas para el profesor y SEMAR
+## Questions for the professor and SEMAR
 
-1. ¿Los 41 bloques idénticos de `dirmarea.txt` son solo de muestra? ¿Cuándo habrá un
-   pronóstico que cambie en el tiempo?
-2. ¿SEMAR tiene corrientes o deriva observada (boyas, trayectorias de sargazo) para validar
-   mejor que con el satélite?
-3. ¿Contra qué boletines o detecciones de SEMAR comparamos los arribos a costa?
-4. ¿Es correcto usar solo la ola de viento, o debe sumarse el mar de fondo (swell)?
-5. ¿SEMAR autoriza mostrar el oleaje en una demo pública como la de Vercel?
-6. ¿Las columnas LON y LAT de `dirmarea.txt` son la posición del valor (centro del nodo) o
-   la esquina de la celda? La comparación con la costa no lo deja claro.
-7. ¿Los tramos de costa de la tabla de arribos corresponden a los que usa SEMAR en sus
-   boletines? Sus límites están en `src/model/costa.py`.
+1. Are the 41 identical blocks of `dirmarea.txt` only a sample? When will there be a forecast that
+   changes over time?
+2. Does SEMAR have currents or observed drift (buoys, sargassum trajectories) to validate better than
+   with the satellite?
+3. Which SEMAR bulletins or detections should we compare the coastal arrivals against?
+4. Is it correct to use only the wind waves, or should the swell be added?
+5. Does SEMAR authorize showing the waves in a public demo such as the one on Vercel?
+6. Are the LON and LAT columns of `dirmarea.txt` the position of the value (center of the node) or the
+   corner of the cell? The comparison with the coast does not make it clear.
+7. Do the stretches of coast in the arrivals table correspond to those SEMAR uses in its bulletins?
+   Their limits are in `src/model/costa.py`.
 
-## Equipo
+## Team
 
 **Equipo 2 — Predicción de Movimiento del Sargazo (PMS)**
 
 Tecnológico de Monterrey, Campus Toluca — Ingeniería en Tecnologías Computacionales
 
-Integrantes:
+Members:
 
 1. Marco Aurelio Tamez Robles
 2. Claudia Vanessa Hermosillo Diaz
@@ -939,28 +938,28 @@ Integrantes:
 5. José Luis Socorro Martínez
 6. José Angel Vargas Carranza
 
-La interfaz muestra esta misma lista en el botón **Equipo**; la fuente es
-[`src/view/datos/equipo.json`](src/view/datos/equipo.json) y una prueba comprueba que ambas coincidan.
+The interface shows this same list behind the **Equipo** button; the source is
+[`src/view/datos/equipo.json`](src/view/datos/equipo.json) and a test checks that both match.
 
-## Créditos y atribuciones
+## Credits and attributions
 
-- Datos de oleaje: **Secretaría de Marina (SEMAR)**, archivo de muestra; difusión pendiente de autorización.
-- Validación: AFAI de la **University of South Florida** (C. Hu) vía **NOAA AOML** Atlantic OceanWatch
-  ERDDAP; oleaje **MFWAM** y corriente **SMOC** de **Copernicus Marine Service** (Mercator Ocean
-  International): *Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017, https://doi.org/10.48670/moi-00022, https://doi.org/10.48670/moi-00016*; viento **ERA5** (ECMWF / Copernicus) vía [Open-Meteo](https://open-meteo.com)
-  (CC BY 4.0). Detalle en [`docs/fuentes_validacion.md`](docs/fuentes_validacion.md).
-- **Costa del modelo, localidades y puertos**: © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright),
-  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), por la API Overpass. Los archivos derivados
-  (`src/model/datos/costa.npz` y `localidades.json`) se distribuyen bajo la misma licencia; cada localidad
-  conserva su id de OSM.
-- **Tierra fuera del dominio** en la carta: [Natural Earth](https://www.naturalearthdata.com) 10 m, dominio público.
-- **Mapa base de satélite**: [Sentinel-2 cloudless 2016](https://cloudless.eox.at) de EOX IT Services GmbH
-  (contiene datos Copernicus Sentinel modificados, 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-  Se usa la capa de 2016 porque las de años posteriores son CC BY-NC-SA.
-- **Mapa base de calles** © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
-- Comparación de costas (no se distribuye): GSHHG 2.3.7 (NOAA y Universidad de Hawái, LGPL).
-- [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause), incluido en `src/view/vendor/leaflet/`.
-- Tipografías [IBM Plex Sans y IBM Plex Mono](https://www.ibm.com/plex/) vía Google Fonts (SIL Open Font License).
-- Referencias: SEMAR IOGMC (boletines de sargazo), USF SaWS y NOAA GNOME.
+- Wave data: **Secretaría de Marina (SEMAR)**, sample file; distribution pending authorization.
+- Validation: AFAI from the **University of South Florida** (C. Hu) via **NOAA AOML** Atlantic OceanWatch
+  ERDDAP; **MFWAM** waves and **SMOC** current from **Copernicus Marine Service** (Mercator Ocean
+  International): *Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00017, https://doi.org/10.48670/moi-00022, https://doi.org/10.48670/moi-00016*; **ERA5** wind (ECMWF / Copernicus) via [Open-Meteo](https://open-meteo.com)
+  (CC BY 4.0). Details in [`docs/fuentes_validacion.md`](docs/fuentes_validacion.md).
+- **Model's coast, towns and ports**: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), through the Overpass API. The derived files
+  (`src/model/datos/costa.npz` and `localidades.json`) are distributed under the same license; each town
+  keeps its OSM id.
+- **Land outside the domain** in the chart: [Natural Earth](https://www.naturalearthdata.com) 10 m, public domain.
+- **Satellite base map**: [Sentinel-2 cloudless 2016](https://cloudless.eox.at) by EOX IT Services GmbH
+  (contains modified Copernicus Sentinel data, 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  The 2016 layer is used because those of later years are CC BY-NC-SA.
+- **Street base map** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+- Coast comparison (not distributed): GSHHG 2.3.7 (NOAA and University of Hawaii, LGPL).
+- [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2-Clause), included in `src/view/vendor/leaflet/`.
+- [IBM Plex Sans and IBM Plex Mono](https://www.ibm.com/plex/) typefaces via Google Fonts (SIL Open Font License).
+- References: SEMAR IOGMC (sargassum bulletins), USF SaWS and NOAA GNOME.
 
-Código bajo licencia [MIT](LICENSE). Los datos derivados de OpenStreetMap, bajo ODbL.
+Code under the [MIT](LICENSE) license. The data derived from OpenStreetMap, under ODbL.
